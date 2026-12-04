@@ -1,0 +1,23 @@
+{
+  "name": "learning-local-testnet",
+  "version": "1.0.0",
+  "description": "Learning Local (Testnet) - neighbourhood tutoring and skill sharing, test version on the Pi Testnet",
+  "main": "server/index.js",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node test/flow.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17"
+  }
+}

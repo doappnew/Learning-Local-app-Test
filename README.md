@@ -1,1 +1,74 @@
-# Learning-Local-app-Test
+# Learning Local — TESTNET version
+
+> ⚠️ **Test version. Do not use real Pi.**
+> This copy of Learning Local runs on the **Pi Testnet**. Payments use **test Pi**, which have **no real value**.
+> Never send Mainnet Pi to this app, and never enter a passphrase or wallet key anywhere in it.
+> Data in this version (lessons, bookings, payments, refunds) is test data and may be wiped at any time.
+
+Learning Local lets people learn from someone near them, teach what they know, and pay for lessons in Pi.
+This repository (`Learning-Local-app-Test`) is the Testnet copy of `Learning-Local-app`. It is deployed **separately**,
+with **its own database** and **its own Pi app (Testnet) and API key**. It never shares a database, a key or a secret with the Mainnet version.
+
+## What is different from the Mainnet version
+- A fixed banner is always shown at the top: **« TESTNET : Pi de test, aucune valeur réelle »** (English: “TESTNET: test Pi, no real value”).
+- `/api/config` returns a `network` field (`testnet` by default, set with `PI_NETWORK`).
+- `ALLOW_EARLY_COMPLETE=1` lets a learner confirm a lesson before its start time, so the full flow can be tested quickly. It is off by default.
+- After `complete` on the Pi side, if the booking cannot be marked as paid, the server no longer answers “ok” silently: it answers `already` when the booking is already paid, otherwise it logs the incident (booking id and status only, no secret) and returns the error `payment_booking_not_updated`.
+- `/validation-key.txt` answers 404 when `PI_VALIDATION_KEY` is empty, and otherwise returns the key without spaces or line breaks.
+- The profile badge says “Connecté avec Pi” / “Signed in with Pi” (it is a Pi sign-in, not an identity check).
+- The booking timeline is translated into French.
+- Privacy policy and terms state clearly that this is a test version on the Testnet, with no real value.
+
+## Features
+- Sign in with Pi (the server checks the access token with the Pi API; no password, no email).
+- Teachers publish lessons, set weekly availability and have a public profile.
+- Learners search by subject and by distance from a city, pick a free slot and pay in Pi, inside the app only (no external payment, no redirection).
+- Booking statuses: pending, paid, confirmed, completed, cancelled, refunded, disputed, with a timeline for both people.
+- Cancellation rules, disputes, admin queue for teacher payouts and learner refunds (manual), English and French.
+
+## Stack
+Node 22, Express, PostgreSQL, a front end without a build step in `public/`.
+
+## Environment variables
+All values are entered **by you in Render** (never in the code). `.env.example` lists them with empty values.
+
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | yes | PostgreSQL connection string of the **Testnet** database (not the Mainnet one). |
+| `JWT_SECRET` | yes | Long random string used to sign sessions. Use a different value from Mainnet. |
+| `PI_API_KEY` | for payments | API key of the **Testnet** app in the Pi Developer Portal. |
+| `PI_VALIDATION_KEY` | for domain check | Domain verification key of the Testnet app. Served at `/validation-key.txt`. |
+| `ADMIN_USERNAMES` | no | Comma-separated Pi usernames allowed to open the payments queue (`#/admin`). |
+| `CONTACT_PI_USERNAME` | no | Pi username shown as the contact. |
+| `PI_NETWORK` | no | `testnet` (default when empty). Shown in `/api/config` and drives the banner. |
+| `ALLOW_EARLY_COMPLETE` | no | `1` to allow confirming a lesson before its start time (tests only). Empty = off. |
+| `NODE_VERSION` | recommended | `22` on Render. |
+
+## Run locally
+```
+npm install
+cp .env.example .env      # fill in your own local values, never commit .env
+psql "$DATABASE_URL" -f db/schema.sql
+npm start
+npm test                  # API test groups against an in-memory Postgres and a fake Pi API
+```
+
+## Deploy on Render (Testnet)
+1. **Database.** Create a new PostgreSQL database just for the Testnet (Render PostgreSQL or Supabase). Run `db/schema.sql` on it once (`psql "<connection string>" -f db/schema.sql`, or paste it in the SQL editor).
+2. **Pi Developer Portal.** In Pi Browser, open the Developer Portal and create (or open) the **Testnet** app. Note its API key and its domain verification key. Keep them to yourself.
+3. **Web service.** In Render: *New → Web Service*, connect the GitHub repository `doappnew/Learning-Local-app-Test`, branch `main`.
+   - Runtime: Node
+   - Build command: `npm install --omit=dev`
+   - Start command: `npm start`
+   - Health check path: `/api/health`
+4. **Environment.** In the *Environment* tab, add the variables from the table above yourself: `DATABASE_URL`, `JWT_SECRET`, `PI_API_KEY`, `PI_VALIDATION_KEY`, `ADMIN_USERNAMES`, `CONTACT_PI_USERNAME`, `PI_NETWORK=testnet`, `NODE_VERSION=22`, and `ALLOW_EARLY_COMPLETE=1` only if you want early confirmation for testing.
+5. **Deploy**, then open `https://<your-service>.onrender.com/api/config` and check `"network": "testnet"`.
+6. **Domain verification.** Set the app URL in the Developer Portal to the Render URL, check that `/validation-key.txt` shows the key, then click *Verify*.
+7. **Test in Pi Browser** with test Pi only: sign in, publish a lesson, book it from another account, pay, confirm, complete.
+
+## Security notes
+- No key, secret or password is stored in this repository. `.env` is ignored by git.
+- Prices come from the database, never from the browser. Every payment is checked (owner, booking, amount, state) before approval and completion.
+- Unfinished Pi payments are recovered at the next sign-in.
+- Logs never contain tokens, keys or secrets.
+- Independent app, not operated, endorsed or sponsored by the Pi Core Team.
