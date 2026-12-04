@@ -209,3 +209,4 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, .chip:focus-visib
 .testnet-banner[hidden] { display: none; }
 body.testnet .top { top: 30px; }
 .testnet-note { background: #fffbeb; border-color: #f59e0b; margin: 12px 0; }
+.brand img { border-radius: 8px; object-fit: contain; background: #fff; }
