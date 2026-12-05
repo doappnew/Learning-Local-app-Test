@@ -127,3 +127,9 @@ Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. i
 - Bottom bar hides while scrolling down and returns on scroll up (body.hide-tabs).
 - Home slideshow: cinematic drift, light sweep, glass dots with progress fill; bright hero body.
 - No server/database/payment/auth change.
+
+## v19 — Lesson record, chapter band, PDF
+- NEW DEPENDENCY: pdfkit. Run `npm install pdfkit` in each repo (package.json / package-lock.json are NOT in the zip so the Testnet package name is kept).
+- server/academy/pdf.js, server/fonts (DejaVu Sans, Bold, Mono), routes GET /enrollments/:id/lesson and /lesson.pdf (subscription required, owner only).
+- Lesson tab shows everything the teacher said in the unit + PDF download; animated chapter band above the tabs.
+- Known limit: Chinese/Arabic/other non-Latin characters appear as ? in the PDF (font has Latin, Greek, Cyrillic).

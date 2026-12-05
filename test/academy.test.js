@@ -380,6 +380,24 @@ async function main() {
     assert.equal((await call('GET', `/api/academy/enrollments/${eid}/material?unit=0`)).status, 401);
   });
 
+  await t('lesson record and PDF: everything the teacher said, owner only, subscription needed, real PDF', async () => {
+    const eid = (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id;
+    const l = await call('GET', `/api/academy/enrollments/${eid}/lesson?unit=0`, { token: B.token });
+    assert.equal(l.status, 200); assert.ok(l.data.items.length >= 1); assert.ok(l.data.items.every((x) => typeof x.content === 'string'));
+    assert.equal((await call('GET', `/api/academy/enrollments/${eid}/lesson?unit=99`, { token: B.token })).status, 400);
+    assert.equal((await call('GET', `/api/academy/enrollments/${eid}/lesson?unit=0`, { token: AD.token })).status, 404);
+    assert.equal((await call('GET', `/api/academy/enrollments/${eid}/lesson?unit=0`)).status, 401);
+    const raw = await fetch(`${base}/api/academy/enrollments/${eid}/lesson.pdf?unit=0`, { headers: { authorization: `Bearer ${B.token}` } });
+    assert.equal(raw.status, 200); assert.equal(raw.headers.get('content-type'), 'application/pdf'); assert.match(raw.headers.get('content-disposition'), /attachment; filename="learning-local-/);
+    const buf = Buffer.from(await raw.arrayBuffer()); assert.equal(buf.slice(0, 5).toString(), '%PDF-'); assert.ok(buf.length > 1500);
+    assert.equal((await fetch(`${base}/api/academy/enrollments/${eid}/lesson.pdf?unit=0`)).status, 401);
+    const empty = await fetch(`${base}/api/academy/enrollments/${eid}/lesson.pdf?unit=5`, { headers: { authorization: `Bearer ${B.token}` } });
+    assert.equal(empty.status, 404);
+    const { buildLessonPdf } = require('../server/academy/pdf');
+    const odd = await buildLessonPdf({ title: 'Unité 1 : été – 你好', courseTitle: 'Test', teacher: 'Afi', lang: 'fr', items: ['# Titre\n**Gras** et texte accentué éàç.\n- point un\n1. étape\n```svg\n<svg></svg>\n```\n```python\nprint(1)\n```'], generatedOn: '2026-12-05' });
+    assert.equal(odd.slice(0, 5).toString(), '%PDF-');
+  });
+
   await t('server voice: only the learner\'s own tutor text, active subscription, daily limit, failures are clean', async () => {
     const eid = (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id;
     const r = await chat(B, eid, 'speak test'); assert.equal(r.status, 200);

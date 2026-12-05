@@ -246,6 +246,29 @@ function mountAcademy(ctx) {
     return matJobs.get(key);
   }
 
+  // Everything the teacher said in one unit, in order (what the Lesson tab shows and what the PDF contains).
+  const lessonItems = async (e, unit) => (await q("select id, content, created_at from ai_messages where enrollment_id = $1 and unit_index = $2 and role = 'assistant' order by id asc limit 200", [e.id, unit.index])).rows;
+  app.get(`${P}/enrollments/:id/lesson`, requireAuth, ah(async (req, res) => {
+    const { e, course } = await loadEnrollment(req);
+    const unit = readUnit(course, req.query.unit);
+    await requireAccess(e);
+    res.json({ unit: unit.index, items: await lessonItems(e, unit) });
+  }));
+  app.get(`${P}/enrollments/:id/lesson.pdf`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const { e, course } = await loadEnrollment(req);
+    const unit = readUnit(course, req.query.unit);
+    await requireAccess(e);
+    const items = await lessonItems(e, unit);
+    if (!items.length) throw new HttpError(404, 'not_found');
+    const st = await loadSettings(); const L = e.lang === 'fr' ? 'fr' : 'en';
+    const buf = await require('./pdf').buildLessonPdf({
+      title: `${L === 'fr' ? 'Unité' : 'Unit'} ${unit.index + 1} : ${unit.title[L] || unit.title.en}`, courseTitle: course.title[L] || course.title.en,
+      teacher: teacherOf(course, st), lang: L, items: items.map((x) => x.content), generatedOn: new Date().toISOString().slice(0, 10),
+    });
+    const fname = `learning-local-${course.id}-unit-${unit.index + 1}.pdf`.replace(/[^a-z0-9._-]/gi, '-');
+    res.set('content-type', 'application/pdf').set('content-disposition', `attachment; filename="${fname}"`).set('cache-control', 'private, no-store').send(buf);
+  }));
+
   // Read-only: the lesson notes already written for this unit (never generated here, never counted against the daily cap).
   app.get(`${P}/enrollments/:id/material`, requireAuth, ah(async (req, res) => {
     const { e, course } = await loadEnrollment(req);

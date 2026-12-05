@@ -470,3 +470,17 @@ body.hide-tabs .tabs { transform: translateY(110%); }
 @media (prefers-reduced-motion: reduce) { .hero-slides::before, .hero-dots i.on::after, .hero-body { animation: none; } }
 /* Privacy and terms pages do not run app.js: keep their header (logo link back to the app). */
 body.legal-page .top { display: flex; }
+/* v19 — chapter band, lesson record, PDF */
+.ac-chapter { position: relative; display: flex; gap: 12px; align-items: center; margin: 14px 0 6px; padding: 12px 14px; border-radius: 16px; overflow: hidden; background: linear-gradient(110deg, #e3f2ff 0%, #d6f6f3 50%, #e3f2ff 100%); background-size: 220% 100%; animation: chapterflow 6s linear infinite; border: 1px solid #bfe0ff; box-shadow: 0 3px 12px rgba(23,125,246,.15); }
+@keyframes chapterflow { from { background-position: 0 0; } to { background-position: -220% 0; } }
+.ac-chapter small { display: block; color: #0b6fd6; font-weight: 800; font-size: .74rem; letter-spacing: .04em; text-transform: uppercase; }
+.ac-chapter .ac-unit-t { margin: 2px 0 0; font-size: 1.08rem; color: #0b2447; }
+.ac-wave { display: inline-flex; align-items: flex-end; gap: 3px; height: 26px; flex: none; }
+.ac-wave i { width: 5px; border-radius: 3px; background: #0b6fd6; animation: wavebar 1.1s ease-in-out infinite; }
+.ac-wave i:nth-child(1) { height: 10px; } .ac-wave i:nth-child(2) { height: 22px; animation-delay: .18s; } .ac-wave i:nth-child(3) { height: 14px; animation-delay: .36s; }
+@keyframes wavebar { 0%,100% { transform: scaleY(.5); } 50% { transform: scaleY(1.15); } }
+@media (prefers-reduced-motion: reduce) { .ac-chapter, .ac-wave i { animation: none; } }
+.sec-lesson { border-left-color: #0b6fd6; background: #f3f9ff; } .sec-lesson .ic { background: #d6eaff; }
+.ac-said-part + .ac-said-part { border-top: 1px dashed #bfd9f5; margin-top: 12px; padding-top: 12px; }
+.ac-pdf { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.ac-pdf .btn { background: #0b6fd6; }

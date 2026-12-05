@@ -37,6 +37,7 @@
       voice_on: 'Spoken answers: on', voice_off: 'Spoken answers: off',
       listen: 'Listen',
       sec_mic: 'Speak to the teacher', sec_mic_h: 'Press the microphone, ask your question aloud, then press Stop.', sec_ask: 'Write a question', sec_ask_h: 'Type your answer or question, then send.', sec_quick: 'Quick requests', sec_quick_h: 'One tap to ask the teacher.', sec_text_h: '(optional)',
+      chapter_now: 'Chapter being taught', lesson_said_t: 'What your teacher taught', lesson_said_none: 'Nothing yet for this unit. Start the lesson and everything the teacher says will be kept here.', pdf_dl: 'Download this lesson as PDF', pdf_making: 'Preparing the PDF…', pdf_open: 'Open the PDF', pdf_ready: 'PDF ready.', pdf_failed: 'The PDF could not be prepared. Try again.',
       stage_title: 'Classroom', stage_start: 'Start the course', stage_listen: 'Listen to the lesson', stage_pause: 'Pause', stage_resume: 'Resume', stage_replay: 'Replay', stage_text: 'All text', stage_prep: 'The teacher is preparing the lesson…', stage_loading: 'Preparing the voice…', stage_wait: 'The voice is busy, trying again in a few seconds…', stage_live: 'Speaking…', stage_paused: 'Paused — press Resume', stage_done: 'Lesson finished. Ask a question or continue.', stage_hist: 'Written conversation',
       tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
       q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
@@ -94,6 +95,7 @@
       voice_on: 'Réponses parlées : activées', voice_off: 'Réponses parlées : désactivées',
       listen: 'Écouter',
       sec_mic: 'Parler à l\'enseignant', sec_mic_h: 'Appuyez sur le micro, posez votre question à voix haute, puis sur Stop.', sec_ask: 'Écrire une question', sec_ask_h: 'Tapez votre réponse ou votre question, puis envoyez.', sec_quick: 'Demandes rapides', sec_quick_h: 'Un appui pour demander à l\'enseignant.', sec_text_h: '(facultatif)',
+      chapter_now: 'Chapitre en cours', lesson_said_t: 'Ce que l\'enseignant a enseigné', lesson_said_none: 'Rien pour le moment dans cette unité. Démarrez la leçon : tout ce que dit l\'enseignant sera conservé ici.', pdf_dl: 'Télécharger cette leçon en PDF', pdf_making: 'Préparation du PDF…', pdf_open: 'Ouvrir le PDF', pdf_ready: 'PDF prêt.', pdf_failed: 'Le PDF n\'a pas pu être préparé. Réessayez.',
       stage_title: 'Salle de classe', stage_start: 'Démarrer le cours', stage_listen: 'Écouter la leçon', stage_pause: 'Pause', stage_resume: 'Reprendre', stage_replay: 'Réécouter', stage_text: 'Tout le texte', stage_prep: 'L\'enseignant prépare la leçon…', stage_loading: 'Préparation de la voix…', stage_wait: 'La voix est très sollicitée, nouvel essai dans quelques secondes…', stage_live: 'Parle…', stage_paused: 'En pause — appuyez sur Reprendre', stage_done: 'Leçon terminée. Posez une question ou continuez.', stage_hist: 'Conversation écrite',
       tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
       q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
@@ -419,11 +421,39 @@
   }
 
   function renderLessonTab(s, locked) {
-    const n = s.notes[s.unit];
-    if (n === undefined) { return `<div class="card"><p class="muted">…</p></div>`; }
-    if (!n) return `<div class="card"><h3>${esc(tr('notes_t'))}</h3><p class="muted">${esc(tr('notes_none'))}</p>
-      <button class="btn" data-action="ac-quick" data-q="begin"${locked || s.busy ? ' disabled' : ''}>🎓 ${esc(tr('start_teacher'))}</button></div>`;
-    return `<div class="card ac-notes"><h3>${esc(tr('notes_t'))}</h3><p class="hint">${esc(tr('notes_ai'))}</p>${renderText(n)}</div>`;
+    const n = s.notes[s.unit]; const items = s.lesson && s.lesson[s.unit];
+    const u = s.course.units[s.unit];
+    if (items === undefined || n === undefined) return `<div class="card"><p class="muted">…</p></div>`;
+    const url = s.pdfUrl && s.pdfUrl[s.unit];
+    const said = items && items.length
+      ? `<section class="ac-sec sec-lesson"><header><span class="ic" aria-hidden="true">📖</span><div><h4>${esc(tr('lesson_said_t'))}</h4><p>${esc(lg(u.title))}</p></div></header>
+          <div class="ac-notes ac-said">${items.map((x) => `<div class="ac-said-part">${renderText(x.content)}</div>`).join('')}</div>
+          <div class="ac-pdf"><button class="btn" data-action="ac-pdf"${s.pdfBusy ? ' disabled' : ''}>📄 ${esc(tr(s.pdfBusy ? 'pdf_making' : 'pdf_dl'))}</button>
+          ${url ? `<a class="chip" href="${esc(url)}" download="learning-local-unit-${esc(s.unit + 1)}.pdf" target="_blank" rel="noopener">⬇ ${esc(tr('pdf_open'))}</a>` : ''}</div></section>`
+      : `<section class="ac-sec sec-lesson"><header><span class="ic" aria-hidden="true">📖</span><div><h4>${esc(tr('lesson_said_t'))}</h4><p>${esc(tr('lesson_said_none'))}</p></div></header>
+          <button class="btn" data-action="ac-quick" data-q="begin"${locked || s.busy ? ' disabled' : ''}>🎓 ${esc(tr('start_teacher'))}</button></section>`;
+    const notes = n ? `<div class="card ac-notes"><h3>${esc(tr('notes_t'))}</h3><p class="hint">${esc(tr('notes_ai'))}</p>${renderText(n)}</div>` : '';
+    return said + notes;
+  }
+  async function loadLesson() {
+    const s = studying; if (!s) return; const unit = s.unit;
+    s.lesson = s.lesson || {};
+    if (!s.sub) { s.lesson[unit] = []; return renderStudy(); }
+    try { s.lesson[unit] = (await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/lesson?unit=${unit}`)).items || []; } catch { s.lesson[unit] = []; }
+    if (studying === s && s.unit === unit) renderStudy();
+  }
+  async function downloadPdf() {
+    const s = studying; if (!s || s.pdfBusy) return; const unit = s.unit;
+    s.pdfBusy = true; renderStudy();
+    try {
+      const res = await fetch(`/api/academy/enrollments/${encodeURIComponent(s.id)}/lesson.pdf?unit=${unit}`, { headers: { Authorization: 'Bearer ' + C.state.token } });
+      if (!res.ok) throw new Error('pdf_' + res.status);
+      const url = URL.createObjectURL(await res.blob());
+      s.pdfUrl = s.pdfUrl || {}; s.pdfUrl[unit] = url;
+      const a = document.createElement('a'); a.href = url; a.download = `learning-local-unit-${unit + 1}.pdf`; document.body.appendChild(a); a.click(); a.remove();
+      C.toast(tr('pdf_ready'));
+    } catch (e) { console.error('PDF failed:', e && e.message ? e.message : 'unknown'); C.toast(tr('pdf_failed'), true); }
+    s.pdfBusy = false; if (studying === s) renderStudy();
   }
 
   function renderTeacherTab(s, locked) {
@@ -466,7 +496,7 @@
       ${active ? `<details class="card ac-subd"><summary>${esc(tr('my_sub'))} · <b>${esc(left)} ${esc(tr('days_left'))}</b> · ${esc(s.sub.used_today)}/${esc(s.sub.daily_cap)}</summary>${renderStatus(s)}</details>`
         : `<div class="card"><h3>${esc(tr('plans_t'))}</h3><p class="muted">${esc(tr('no_credits'))}</p><p class="hint">${esc(tr('plans_sub'))}</p></div>${planCards(s.plans, s.id)}`}
       <div class="days ac-units">${s.course.units.map((x) => `<button class="chip${x.index === s.unit ? ' on' : ''}" data-action="ac-unit" data-unit="${x.index}" aria-label="${esc(tr('unit'))} ${esc(x.index + 1)}">${statusOf(s, x.index) === 'mastered' ? '✓ ' : ''}${esc(x.index + 1)}</button>`).join('')}</div>
-      <h3 class="ac-unit-t">${esc(tr('unit'))} ${esc(s.unit + 1)}: ${esc(lg(u.title))}</h3>
+      <div class="ac-chapter"><span class="ac-wave" aria-hidden="true"><i></i><i></i><i></i></span><div><small>${esc(tr('chapter_now'))} · ${esc(tr('unit'))} ${esc(s.unit + 1)}/${esc(s.course.units.length)}</small><h3 class="ac-unit-t">${esc(lg(u.title))}</h3></div></div>
       <p class="muted ac-goal">${esc(tr('unit_goal'))}${esc(s.passPercent || 70)}${esc(tr('unit_goal_end'))}${prog && prog.best_score ? ` · ${esc(tr('best_score'))}: ${esc(prog.best_score)}%` : ''}</p>
       <div class="ac-tabs" role="tablist">${['lesson', 'teacher', 'practice'].map((k) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-action="ac-tab" data-tab="${k}">${esc(tr('tab_' + k))}</button>`).join('')}</div>
       ${body}
@@ -475,6 +505,7 @@
     const ta = $('#ac-text');
     if (ta) ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); } });
     if (tab === 'lesson' && s.notes[s.unit] === undefined) loadNotes();
+    if (tab === 'lesson' && (!s.lesson || s.lesson[s.unit] === undefined)) loadLesson();
     updateMicBtn(); updateStage();
   }
 
@@ -780,7 +811,7 @@
     try {
       const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/chat`, { method: 'POST', body: { unitIndex: s.unit, message: text } });
       s.messages[s.messages.length - 1].id = r.user_message_id;
-      s.messages.push(r.message); s.sub.used_today = r.used_today;
+      s.messages.push(r.message); s.sub.used_today = r.used_today; if (s.lesson) delete s.lesson[s.unit]; if (s.pdfUrl) delete s.pdfUrl[s.unit];
       if (s.autoSpeakNext || s.voiceMode !== false) speakId = r.message.id;
       if (!s.progress.find((p) => p.unit_index === s.unit)) s.progress.push({ unit_index: s.unit, status: 'learning', best_score: 0 });
     } catch (e) {
@@ -856,6 +887,7 @@
     a['ac-mic'] = () => toggleMic();
     a['ac-voice'] = () => { if (studying) { studying.voiceMode = studying.voiceMode === false; if (studying.voiceMode === false) stopLecture(); renderStudy(); } };
     a['ac-jump'] = (el) => { const t = [...document.querySelectorAll('.field-sec')].find((x) => x.dataset.domain === el.dataset.domain); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    a['ac-pdf'] = () => downloadPdf();
     a['ac-lec-toggle'] = () => toggleLecture();
     a['ac-lec-play'] = () => { const m = studying && lastTeacherMsg(studying); if (m) { startLecture(m.id); renderStudy(); updateStage(); } };
     a['ac-lec-replay'] = () => { if (L) startLecture(L.mid, L.mode); };
