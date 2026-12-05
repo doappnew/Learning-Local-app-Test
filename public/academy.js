@@ -38,6 +38,7 @@
       listen: 'Listen',
       sec_mic: 'Speak to the teacher', sec_mic_h: 'Press the microphone, ask your question aloud, then press Stop.', sec_ask: 'Write a question', sec_ask_h: 'Type your answer or question, then send.', sec_quick: 'Quick requests', sec_quick_h: 'One tap to ask the teacher.', sec_text_h: '(optional)',
       sched3_s: 'One lesson a day, in the morning, the afternoon or the evening.', sched3_rules: 'How it works',
+      pick_d: 'Choose now the three times of day when you can follow your lesson: one in the morning, one in the afternoon, one in the evening. You need only one of them each day.', to_set: 'to set', see_periods: 'My periods', set_periods: 'Set my periods',
       sched3_t: 'My 3 lesson periods', sched3_d: 'One lesson per day. Choose a time in the morning, one in the afternoon and one in the evening, and make yourself available in ONE of them: each period stays open for 2 hours. Once you have had your lesson in one period, the other two are cancelled. If you miss all three, the day is lost. You get a reminder 10 minutes before each period.', per_morning: 'Morning', per_afternoon: 'Afternoon', per_evening: 'Evening', att_hit: 'Today\'s lesson is done', att_cancel: 'The other periods of today are cancelled.', att_next: 'Next period', att_lost: 'Day lost: none of your three periods was respected today.', att_lost_days: 'Days lost',
       chapter_now: 'Chapter being taught', lesson_said_t: 'What your teacher taught', lesson_said_none: 'Nothing yet for this unit. Start the lesson and everything the teacher says will be kept here.', pdf_dl: 'Download this lesson as PDF', pdf_making: 'Preparing the PDF…', pdf_open: 'Open the PDF', pdf_ready: 'PDF ready.', pdf_failed: 'The PDF could not be prepared. Try again.',
       stage_empty: 'The board is ready. Press the button and your teacher starts the lesson.',
@@ -99,6 +100,7 @@
       listen: 'Écouter',
       sec_mic: 'Parler à l\'enseignant', sec_mic_h: 'Appuyez sur le micro, posez votre question à voix haute, puis sur Stop.', sec_ask: 'Écrire une question', sec_ask_h: 'Tapez votre réponse ou votre question, puis envoyez.', sec_quick: 'Demandes rapides', sec_quick_h: 'Un appui pour demander à l\'enseignant.', sec_text_h: '(facultatif)',
       sched3_s: 'Une leçon par jour : le matin, l\'après-midi ou le soir.', sched3_rules: 'Comment ça marche',
+      pick_d: 'Choisissez dès maintenant les trois moments de la journée où vous pouvez suivre votre leçon : un le matin, un l\'après-midi, un le soir. Il vous suffit d\'en tenir un chaque jour.', to_set: 'à régler', see_periods: 'Mes périodes', set_periods: 'Régler mes périodes',
       sched3_t: 'Mes 3 périodes de cours', sched3_d: 'Une seule leçon par jour. Choisissez une heure le matin, une l\'après-midi et une le soir, puis rendez-vous disponible dans UNE d\'elles : chaque période reste ouverte 2 heures. Dès que vous suivez votre leçon dans une période, les deux autres sont annulées. Si vous manquez les trois, la journée est perdue. Vous recevez un rappel 10 minutes avant chaque période.', per_morning: 'Matin', per_afternoon: 'Après-midi', per_evening: 'Soir', att_hit: 'La leçon du jour est faite', att_cancel: 'Les autres périodes d\'aujourd\'hui sont annulées.', att_next: 'Prochaine période', att_lost: 'Journée perdue : aucune de vos trois périodes n\'a été respectée aujourd\'hui.', att_lost_days: 'Jours perdus',
       chapter_now: 'Chapitre en cours', lesson_said_t: 'Ce que l\'enseignant a enseigné', lesson_said_none: 'Rien pour le moment dans cette unité. Démarrez la leçon : tout ce que dit l\'enseignant sera conservé ici.', pdf_dl: 'Télécharger cette leçon en PDF', pdf_making: 'Préparation du PDF…', pdf_open: 'Ouvrir le PDF', pdf_ready: 'PDF prêt.', pdf_failed: 'Le PDF n\'a pas pu être préparé. Réessayez.',
       stage_empty: 'Le tableau est prêt. Appuyez sur le bouton et l\'enseignant commence la leçon.',
@@ -245,7 +247,7 @@
   const planName = (p) => tr('plan_' + p.id);
   const planLen = (p) => (p.days <= 14 ? tr('weeks2') : p.days <= 31 ? tr('month1') : tr('months3'));
   function planCards(plans, enrollmentId) {
-    return `<div class="ac-plans">${plans.map((p) => `<div class="card ac-plan">
+    return `${periodsPicker(enrollmentId)}<div class="ac-plans">${plans.map((p) => `<div class="card ac-plan">
       <div class="lesson-top"><h3>${esc(planName(p))} · ${esc(planLen(p))}</h3><div class="price">${esc(fmtPi(p.price_pi))}</div></div>
       <p class="muted">${esc(tr('one_payment'))} · ${esc(p.daily_cap)} ${esc(tr('per_day'))} · ${esc(tr('about_day'))} ${esc(fmtPi(p.price_pi / p.days))} ${esc(tr('pi_day'))}</p>
       <button class="btn block" data-action="ac-buy" data-plan="${esc(p.id)}" data-enrollment="${esc(enrollmentId)}">${esc(tr('pay_pi'))} ${esc(fmtPi(p.price_pi))}</button></div>`).join('')}</div>`;
@@ -276,6 +278,9 @@
     if (!C.state.user) { C.toast(tr('sign_in_needed'), true); return; }
     if (!C.isPiBrowser() || !C.initPi()) { C.toast(tr('open_in_pi'), true); return; }
     if (C.state.paying) return;
+    // the three daily periods are chosen together with the plan; they are saved once the payment is complete
+    const pick = document.querySelector(`.ac-pick[data-eid="${enrollmentId}"]`);
+    if (pick) { let tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* keep */ } try { localStorage.setItem(SLOT_KEY(enrollmentId), JSON.stringify({ slots: readTimes(pick), tz })); } catch { /* storage unavailable */ } }
     C.state.paying = true;
     if (btn) btn.disabled = true;
     const free = () => { C.state.paying = false; if (btn) btn.disabled = false; };
@@ -293,7 +298,7 @@
     }, {
       onReadyForServerApproval: (paymentId) => { progressed = true; return C.api('/academy/payments/approve', { method: 'POST', body: { paymentId, subscriptionId: sub.id } }).catch((e) => { C.toast(errMsg(e), true); }); },
       onReadyForServerCompletion: (paymentId, txid) => C.api('/academy/payments/complete', { method: 'POST', body: { paymentId, txid } })
-        .then(() => { clearTimeout(watchdog); C.state.paying = false; C.toast(tr('paid_sub')); C.refresh(); })
+        .then(async () => { clearTimeout(watchdog); C.state.paying = false; await applyPendingSlots(enrollmentId); C.toast(tr('paid_sub')); C.refresh(); })
         .catch((e) => { clearTimeout(watchdog); free(); C.toast(errMsg(e), true); }),
       onCancel: () => { console.error('Pi payment cancelled'); release(); C.toast(tr('pay_cancelled')); },
       onError: (error) => { const m = sdkText(error); console.error('Pi payment error:', m || 'unknown'); payAuthed = false; release(); C.toast(m ? `${tr('pay_sdk_error')}: ${m}` : tr('pay_error'), true); },
@@ -330,15 +335,17 @@
     if (!C.state.user) { C.view().innerHTML = `<div class="empty"><p>${esc(tr('sign_in_needed'))}</p><button class="btn" data-action="sign-in">${esc(tr('sign_in'))}</button></div>`; return; }
     C.loading();
     try {
-      const me = await C.api('/academy/me');
+      let me = await C.api('/academy/me');
       if (my !== C.state.rid) return;
+      let moved = false; for (const e of me.enrollments) if (e.subscription && !e.sched_slots && await applyPendingSlots(e.id)) moved = true;
+      if (moved) { me = await C.api('/academy/me'); if (my !== C.state.rid) return; }
       const daysLeft = (sub) => Math.max(0, Math.ceil((new Date(sub.ends_at) - Date.now()) / 86400000));
       C.view().innerHTML = `<h1>${esc(tr('mine_title'))}</h1>
-        ${me.enrollments.length ? me.enrollments.map((e) => `<a class="card ac-course" href="#/academy/study/${esc(e.id)}">
+        ${me.enrollments.length ? me.enrollments.map((e) => `<div class="card ac-mine"><a class="ac-course" href="#/academy/study/${esc(e.id)}">
           <img class="ac-thumb" src="${esc(domImg(e.domain))}" alt="" loading="lazy" width="96" height="54">
           <div class="ac-course-body"><div class="lesson-top"><h3>${esc(lg(e.title))}</h3><span class="tag ${e.subscription ? 'ok' : ''}">${e.subscription ? esc(daysLeft(e.subscription)) + ' ' + esc(tr('days_left')) : esc(tr('expired'))}</span></div>
           <div class="ac-bar"><i style="width:${esc(e.percent)}%"></i></div>
-          <div class="meta"><span>${esc(e.mastered)}/${esc(e.unit_count)} ${esc(tr('mastered'))}</span><span>${esc(e.subscription ? tr('continue') : tr('choose_plan'))} →</span></div></div></a>`).join('')
+          <div class="meta"><span>${esc(e.mastered)}/${esc(e.unit_count)} ${esc(tr('mastered'))}</span><span>${esc(e.subscription ? tr('continue') : tr('choose_plan'))} →</span></div></div></a>${mineDetails(e)}</div>`).join('')
     : `<div class="empty"><p>${esc(tr('mine_empty'))}</p><a class="btn" href="#/academy">${esc(tr('all_modules'))}</a></div>`}`;
     } catch { if (my === C.state.rid) C.failed(); }
   }
@@ -393,8 +400,10 @@
     if (!C.state.user) { C.view().innerHTML = `<div class="empty"><p>${esc(tr('sign_in_needed'))}</p><button class="btn" data-action="sign-in">${esc(tr('sign_in'))}</button></div>`; return; }
     C.loading();
     try {
-      const d = await C.api(`/academy/enrollments/${encodeURIComponent(id)}${unitParam != null ? '?unit=' + encodeURIComponent(unitParam) : ''}`);
+      const url = `/academy/enrollments/${encodeURIComponent(id)}${unitParam != null ? '?unit=' + encodeURIComponent(unitParam) : ''}`;
+      let d = await C.api(url);
       if (my !== C.state.rid) return;
+      if (d.subscription && !d.enrollment.sched_slots && await applyPendingSlots(id)) { d = await C.api(url); if (my !== C.state.rid) return; }
       studying = { tab: 'teacher', notes: {}, id, course: d.course, unit: d.unit, recommended: d.recommended_unit, progress: d.progress, messages: d.messages, sub: d.subscription, pace: d.pace, attendance: d.attendance || null, plans: d.plans, enrollment: d.enrollment, costs: d.costs, passPercent: d.pass_percent, busy: false, quiz: null, result: null };
       renderStudy();
       markRead(id);
@@ -406,33 +415,48 @@
 
   const PERIOD_DEF = { morning: { min: '00:00', max: '11:59', def: '08:00', ic: '🌅' }, afternoon: { min: '12:00', max: '17:59', def: '14:00', ic: '☀️' }, evening: { min: '18:00', max: '23:59', def: '19:00', ic: '🌙' } };
   const windowEnd = (k, start) => Math.min(start + 120, { morning: 720, afternoon: 1080, evening: 1440 }[k]);
-  function schedHtml(s, prominent) {
-    const sl = s.enrollment.sched_slots || {}; const a = s.attendance;
-    const inputs = Object.keys(PERIOD_DEF).map((k) => `<label class="ac-per per-${k}"><span>${PERIOD_DEF[k].ic} ${esc(tr('per_' + k))}</span><input id="ac-t-${k}" type="time" min="${PERIOD_DEF[k].min}" max="${PERIOD_DEF[k].max}" value="${sl[k] != null ? hhmm(sl[k]) : PERIOD_DEF[k].def}"></label>`).join('');
+  const timeInputs = (slots) => Object.keys(PERIOD_DEF).map((k) => `<label class="ac-per per-${k}"><span>${PERIOD_DEF[k].ic} ${esc(tr('per_' + k))}</span><input class="ac-tt" data-per="${k}" type="time" min="${PERIOD_DEF[k].min}" max="${PERIOD_DEF[k].max}" value="${slots && slots[k] != null ? hhmm(slots[k]) : PERIOD_DEF[k].def}"></label>`).join('');
+  const readTimes = (root) => {
+    const out = {};
+    for (const k of Object.keys(PERIOD_DEF)) {
+      const el = root && root.querySelector(`.ac-tt[data-per="${k}"]`); const v = ((el && el.value) || PERIOD_DEF[k].def).split(':').map(Number);
+      out[k] = v[0] * 60 + v[1];
+    }
+    return out;
+  };
+  const SLOT_KEY = (eid) => `ll_slots_${eid}`;
+  // Before paying: the learner picks the plan length AND the three daily periods in the same step.
+  const periodsPicker = (eid) => `<div class="card ac-pick" data-eid="${esc(eid)}"><h3>🗓️ ${esc(tr('sched3_t'))}</h3><p class="hint">${esc(tr('pick_d'))}</p><div class="ac-pers">${timeInputs(null)}</div>
+    <details class="ac-rules"><summary>${esc(tr('sched3_rules'))}</summary><p class="hint">${esc(tr('sched3_d'))}</p></details></div>`;
+  async function applyPendingSlots(eid) {
+    let raw = null; try { raw = localStorage.getItem(SLOT_KEY(eid)); } catch { /* storage unavailable */ }
+    if (!raw) return false;
+    try {
+      const v = JSON.parse(raw);
+      await C.api(`/academy/enrollments/${encodeURIComponent(eid)}/schedule`, { method: 'POST', body: { slots: v.slots, tz: v.tz } });
+      try { localStorage.removeItem(SLOT_KEY(eid)); } catch { /* ignore */ }
+      return true;
+    } catch { return false; }
+  }
+  // "My courses": subscription details + the three periods (configure, today's status, lost days)
+  function mineDetails(e) {
+    const sub = e.subscription; if (!sub) return '';
+    const left = Math.max(0, Math.ceil((new Date(sub.ends_at) - Date.now()) / 86400000)); const a = e.attendance; const sl = e.sched_slots;
     let status = '';
-    if (a && s.enrollment.sched_slots) {
+    if (a && sl) {
       const t = a.today;
       status = t.status === 'hit' ? `<p class="ac-att ok">✔ ${esc(tr('att_hit'))} (${esc(tr('per_' + t.slot))}). ${esc(tr('att_cancel'))}</p>`
         : t.status === 'pending' ? `<p class="ac-att wait">⏳ ${esc(tr('att_next'))}: <b>${esc(tr('per_' + t.next.key))} ${esc(hhmm(t.next.start))}–${esc(hhmm(t.next.end % 1440))}</b></p>`
         : `<p class="ac-att lost">✖ ${esc(tr('att_lost'))}</p>`;
       status += `<p class="muted">${esc(tr('att_lost_days'))}: <b>${esc(a.lost_days)}</b></p>`;
     }
-    return `<div class="ac-sched3${prominent ? ' prominent' : ''}"><h4>🗓️ ${esc(tr('sched3_t'))}</h4><p class="hint">${esc(tr('sched3_s'))}</p><details class="ac-rules"><summary>${esc(tr('sched3_rules'))}</summary><p class="hint">${esc(tr('sched3_d'))}</p></details>
-      <div class="ac-pers">${inputs}</div>
-      <div class="ac-sched-actions"><button class="btn small" data-action="ac-sched">${esc(tr('sched_save'))}</button>${s.enrollment.sched_slots ? `<button class="btn small alt" data-action="ac-sched-off">${esc(tr('sched_off'))}</button>` : ''}</div>
-      ${status}<p class="hint">${esc(tr('notif_off_note'))}</p></div>`;
+    return `<details class="ac-mydet" data-eid="${esc(e.id)}"${sl ? '' : ' open'}><summary>🗓️ ${esc(tr('sched3_t'))} ${sl ? '' : `<span class="tag">${esc(tr('to_set'))}</span>`}</summary>
+      <p class="muted">${esc(planName({ id: sub.plan_id }))} · ${esc(planLen(sub))} · ${esc(tr('sub_until'))} ${esc(new Date(sub.ends_at).toLocaleDateString(C.state.lang))} · ${esc(left)} ${esc(tr('days_left'))} · ${esc(tr('today_used'))}: ${esc(sub.used_today)}/${esc(sub.daily_cap)}</p>
+      <div class="ac-pers">${timeInputs(sl)}</div>
+      <div class="ac-sched-actions"><button class="btn small" data-action="ac-sched" data-eid="${esc(e.id)}">${esc(tr('sched_save'))}</button>${sl ? `<button class="btn small alt" data-action="ac-sched-off" data-eid="${esc(e.id)}">${esc(tr('sched_off'))}</button>` : ''}</div>
+      ${status}<details class="ac-rules"><summary>${esc(tr('sched3_rules'))}</summary><p class="hint">${esc(tr('sched3_d'))}</p></details><p class="hint">${esc(tr('notif_off_note'))}</p></details>`;
   }
 
-  function renderStatus(s) {
-    const left = Math.max(0, Math.ceil((new Date(s.sub.ends_at) - Date.now()) / 86400000));
-    const pace = s.pace;
-    const paceLabel = pace ? tr('pace_' + pace.status) : '';
-    return `<div class="card ac-status">
-      <div class="lesson-top"><h3>${esc(planName({ id: s.sub.plan_id }))} · ${esc(planLen(s.sub))}</h3><span class="tag ok">${esc(left)} ${esc(tr('days_left'))}</span></div>
-      <p class="muted">${esc(tr('sub_until'))} ${esc(new Date(s.sub.ends_at).toLocaleDateString(C.state.lang))} · ${esc(tr('today_used'))}: ${esc(s.sub.used_today)}/${esc(s.sub.daily_cap)}</p>
-      ${pace ? `<p class="muted">${esc(tr('pace_t'))}: <b>${esc(paceLabel)}</b> · ${esc(tr('day_of'))} ${esc(pace.day)} ${esc(tr('of'))} ${esc(pace.days)}</p>` : ''}
-      ${s.enrollment.sched_slots ? schedHtml(s) : ''}</div>`;
-  }
 
   function practiceHome(s, locked) {
     const p = s.progress.find((x) => x.unit_index === s.unit);
@@ -515,9 +539,8 @@
       <section class="ac-room-head"><h2>${esc(lg(s.course.title))}</h2>
         <div class="meta"><span>🎓 ${esc(s.course.teacher || '')} · ${esc(tr('virtual_teacher'))}</span><span>${esc(mastered)}/${esc(s.course.units.length)} ${esc(tr('mastered'))}</span></div>
         <div class="ac-bar"><i style="width:${Math.round((mastered / s.course.units.length) * 100)}%"></i></div></section>
-      ${active ? `<details class="card ac-subd"><summary>${esc(tr('my_sub'))} · <b>${esc(left)} ${esc(tr('days_left'))}</b> · ${esc(s.sub.used_today)}/${esc(s.sub.daily_cap)}</summary>${renderStatus(s)}</details>`
+      ${active ? `<p class="ac-slim"><span>🗓️ <b>${esc(left)} ${esc(tr('days_left'))}</b> · ${esc(s.sub.used_today)}/${esc(s.sub.daily_cap)}</span><a href="#/academy/mine">${esc(s.enrollment.sched_slots ? tr('see_periods') : '⚠ ' + tr('set_periods'))}</a></p>`
         : `<div class="card"><h3>${esc(tr('plans_t'))}</h3><p class="muted">${esc(tr('no_credits'))}</p><p class="hint">${esc(tr('plans_sub'))}</p></div>${planCards(s.plans, s.id)}`}
-      ${active && !s.enrollment.sched_slots ? `<div class="card ac-sched-card">${schedHtml(s, true)}</div>` : ''}
       <div class="days ac-units">${s.course.units.map((x) => `<button class="chip${x.index === s.unit ? ' on' : ''}" data-action="ac-unit" data-unit="${x.index}" aria-label="${esc(tr('unit'))} ${esc(x.index + 1)}">${statusOf(s, x.index) === 'mastered' ? '✓ ' : ''}${esc(x.index + 1)}</button>`).join('')}</div>
       <div class="ac-chapter"><span class="ac-wave" aria-hidden="true"><i></i><i></i><i></i></span><div><small>${esc(tr('chapter_now'))} · ${esc(tr('unit'))} ${esc(s.unit + 1)}/${esc(s.course.units.length)}</small><h3 class="ac-unit-t">${esc(lg(u.title))}</h3></div></div>
       <p class="muted ac-goal">${esc(tr('unit_goal'))}${esc(s.passPercent || 70)}${esc(tr('unit_goal_end'))}${prog && prog.best_score ? ` · ${esc(tr('best_score'))}: ${esc(prog.best_score)}%` : ''}</p>
@@ -550,17 +573,15 @@
     if (QUICK[kind]) send(tr(QUICK[kind]));
   }
 
-  async function saveSchedule(off) {
-    const s = studying; if (!s) return;
-    const mins = (id, def) => { const v = (($('#' + id) || {}).value || def).split(':').map(Number); return v[0] * 60 + v[1]; };
-    const slots = off ? null : { morning: mins('ac-t-morning', '08:00'), afternoon: mins('ac-t-afternoon', '14:00'), evening: mins('ac-t-evening', '19:00') };
-    let tz = s.enrollment.tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* keep */ }
+  async function saveSchedule(off, eid) {
+    const root = document.querySelector(`.ac-mydet[data-eid="${eid}"]`);
+    const slots = off ? null : readTimes(root);
+    let tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* keep */ }
     try {
-      const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/schedule`, { method: 'POST', body: { slots, tz } });
-      s.enrollment.sched_slots = slots; s.enrollment.sched_minutes = slots ? Math.min(slots.morning, slots.afternoon, slots.evening) : null; s.enrollment.tz = tz;
+      const r = await C.api(`/academy/enrollments/${encodeURIComponent(eid)}/schedule`, { method: 'POST', body: { slots, tz } });
       if (!off && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch { /* optional */ } }
-      try { s.attendance = (await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}?unit=${s.unit}`)).attendance || null; } catch { /* keep */ }
-      renderStudy(); C.toast(off ? tr('sched_off') : tr('sched_ok') + (r.next_due_at ? ' ' + new Date(r.next_due_at).toLocaleTimeString(C.state.lang, { hour: '2-digit', minute: '2-digit' }) : ''));
+      C.toast(off ? tr('sched_off') : tr('sched_ok') + (r.next_due_at ? ' ' + new Date(r.next_due_at).toLocaleTimeString(C.state.lang, { hour: '2-digit', minute: '2-digit' }) : ''));
+      pageMine();
     } catch (e) { C.toast(errMsg(e), true); }
   }
 
@@ -909,8 +930,8 @@
     const a = C.actions;
     a['ac-enroll'] = (el) => enroll(el.dataset.course);
     a['ac-buy'] = (el) => buyPlan(el.dataset.enrollment, el.dataset.plan, el);
-    a['ac-sched'] = () => saveSchedule(false);
-    a['ac-sched-off'] = () => saveSchedule(true);
+    a['ac-sched'] = (el) => saveSchedule(false, el.dataset.eid);
+    a['ac-sched-off'] = (el) => saveSchedule(true, el.dataset.eid);
     a['ac-begin'] = () => send(tr('today_msg'));
     a['ac-send'] = () => send();
     a['ac-quiz'] = () => startQuiz();

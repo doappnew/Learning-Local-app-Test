@@ -138,3 +138,9 @@ Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. i
 - DB: db/migration-v9-slots.sql (adds ai_enrollments.sched_slots jsonb; also in db/academy.sql). Apply it BEFORE deploying this version on each database.
 - routes.js: POST /schedule accepts { slots: {morning, afternoon, evening}, tz } (minutes of the day; morning <12:00, afternoon 12:00-17:59, evening >=18:00); each period stays open 2 h; first lesson message inside a period takes the day and cancels the other reminders; days with no lesson in any period are counted as lost (attendance in GET enrollment and chat); reminder 10 min before each period.
 - academy.js/styles.css: 3-period form (prominent card until set), status (done / next period / lost day, lost days), classroom board look for the stage.
+
+## v21 — Periods moved to "My courses"
+- Room: the periods card and the subscription block are gone; a slim line (days left, messages, link to My courses) stays.
+- Plans step: the learner picks the 3 daily periods in the same screen as the plan; they are kept in localStorage (ll_slots_<enrollment>) and saved right after payment completes (also applied on next My courses / room load).
+- My courses: per course, details with subscription, the 3 periods form, today status and lost days. GET /me now returns sched_slots and attendance.
+- No DB change, no payment/auth change.

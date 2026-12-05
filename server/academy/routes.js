@@ -175,14 +175,14 @@ function mountAcademy(ctx) {
   // ---------------------------------------------------------------- My academy
   app.get(`${P}/me`, requireAuth, ah(async (req, res) => {
     const r = await q(
-      `select e.id, e.course_id, e.lang, e.last_unit, e.created_at, e.tz, e.sched_minutes,
+      `select e.id, e.course_id, e.lang, e.last_unit, e.created_at, e.tz, e.sched_minutes, e.sched_slots,
          (select count(*) from ai_unit_progress p where p.enrollment_id = e.id and p.status = 'mastered')::int as mastered
        from ai_enrollments e where e.user_id = $1 order by e.created_at desc`, [req.user.id]);
     const enrollments = [];
     for (const e of r.rows.filter((x) => COURSE_BY_ID[x.course_id])) {
       const c = COURSE_BY_ID[e.course_id];
       const sub = await activeSub(e.id);
-      enrollments.push({ ...e, title: c.title, domain: c.domain, unit_count: c.units.length, percent: Math.round((e.mastered / c.units.length) * 100), subscription: subView(sub, sub ? await usedToday(e) : 0) });
+      enrollments.push({ ...e, title: c.title, domain: c.domain, unit_count: c.units.length, percent: Math.round((e.mastered / c.units.length) * 100), subscription: subView(sub, sub ? await usedToday(e) : 0), attendance: sub ? await attendanceOf(e, sub) : null });
     }
     const unread = (await q('select count(*)::int as n from ai_notifications where user_id = $1 and read_at is null', [req.user.id])).rows[0].n;
     res.json({ enrollments, unread });
