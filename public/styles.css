@@ -387,3 +387,14 @@ input, select, textarea { font-size: 16px; } /* no automatic zoom on phones */
 .ac-voicebar .btn { min-width: 150px; }
 #ac-mic.rec { background: #b42318; color: #fff; border-color: #b42318; animation: acpulse 1.2s infinite; }
 @keyframes acpulse { 50% { opacity: .75; } }
+.ac-stage { background: linear-gradient(180deg,#0b2447,#13386b); color: #fff; border-radius: 18px; padding: 14px; margin: 10px 0; }
+.ac-stage-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ac-stage-top small { display: block; opacity: .8; }
+.ac-avatar { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.15); display: grid; place-items: center; font-size: 1.3rem; }
+.ac-captions { min-height: 110px; max-height: 38vh; overflow-y: auto; font-size: 1.12rem; line-height: 1.55; background: rgba(0,0,0,.22); border-radius: 12px; padding: 12px; }
+.ac-captions .past { opacity: .55; } .ac-captions .now { font-weight: 700; } .ac-captions .soon { opacity: .0; }
+.ac-stage-ctl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ac-stage .chip { background: rgba(255,255,255,.14); color: #fff; border-color: transparent; }
+.ac-stage .chip.on { background: #fff; color: #0b2447; }
+.ac-stage-msg { margin: 6px 0 12px; }
+.ac-history { margin: 8px 0; } .ac-history summary { cursor: pointer; font-weight: 700; padding: 8px 0; }

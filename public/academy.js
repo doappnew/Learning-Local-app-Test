@@ -36,6 +36,7 @@
       mic_too_short: 'The recording was too short. Press the microphone, speak, then press Stop.', mic_transcribing: 'Listening to your question…', mic_nothing: 'I could not hear any speech. Try again, closer to the microphone.', stt_failed: 'Your voice message could not be processed. Try again or type your question.',
       voice_on: 'Spoken answers: on', voice_off: 'Spoken answers: off',
       listen: 'Listen',
+      stage_title: 'Classroom', stage_start: 'Start the course', stage_listen: 'Listen to the lesson', stage_pause: 'Pause', stage_resume: 'Resume', stage_replay: 'Replay', stage_text: 'All text', stage_prep: 'The teacher is preparing the lesson…', stage_loading: 'Preparing the voice…', stage_live: 'Speaking…', stage_paused: 'Paused — press Resume', stage_done: 'Lesson finished. Ask a question or continue.', stage_hist: 'Written conversation',
       tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
       q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
       m_explain: 'Please explain this again in a simpler way.', m_example: 'Please give me another example.', m_exercise: 'Please give me one exercise adapted to my level.',
@@ -91,6 +92,7 @@
       mic_too_short: 'L\'enregistrement était trop court. Appuyez sur le micro, parlez, puis appuyez sur Arrêter.', mic_transcribing: 'J\'écoute votre question…', mic_nothing: 'Je n\'ai entendu aucune parole. Réessayez, plus près du micro.', stt_failed: 'Votre message vocal n\'a pas pu être traité. Réessayez ou écrivez votre question.',
       voice_on: 'Réponses parlées : activées', voice_off: 'Réponses parlées : désactivées',
       listen: 'Écouter',
+      stage_title: 'Salle de classe', stage_start: 'Démarrer le cours', stage_listen: 'Écouter la leçon', stage_pause: 'Pause', stage_resume: 'Reprendre', stage_replay: 'Réécouter', stage_text: 'Tout le texte', stage_prep: 'L\'enseignant prépare la leçon…', stage_loading: 'Préparation de la voix…', stage_live: 'Parle…', stage_paused: 'En pause — appuyez sur Reprendre', stage_done: 'Leçon terminée. Posez une question ou continuez.', stage_hist: 'Conversation écrite',
       tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
       q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
       m_explain: 'Peux-tu m\'expliquer cela à nouveau, plus simplement ?', m_example: 'Peux-tu me donner un autre exemple ?', m_exercise: 'Peux-tu me donner un exercice adapté à mon niveau ?',
@@ -424,16 +426,17 @@
     const u = s.course.units[s.unit];
     const capped = s.sub && s.sub.used_today >= s.sub.daily_cap;
     const off = locked || s.busy ? ' disabled' : '';
-    return `<div class="ac-chat" id="ac-chat">
+    return `${stageHtml(s, locked)}
+      <details class="ac-history"><summary>💬 ${esc(tr('stage_hist'))}</summary><div class="ac-chat" id="ac-chat">
         ${s.messages.length ? s.messages.map((m) => bubble(m)).join('') : `<div class="ac-empty"><p>${esc(lg(u.title))}</p><button class="btn" data-action="ac-begin"${locked ? ' disabled' : ''}>${esc(tr('today_lesson'))}</button></div>`}
         ${s.busy ? `<div class="ac-bubble ai typing"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('tutor_thinking'))}</div>` : ''}
-      </div>
+      </div></details>
       ${capped ? `<div class="card"><p>${esc(tr('err_daily_limit'))}</p></div>` : ''}
       <div class="ac-quick">${['explain', 'example', 'exercise', 'correct', 'weak'].map((k) => `<button class="chip" data-action="ac-quick" data-q="${k}"${off}>${esc(tr('q_' + k))}</button>`).join('')}</div>
       <div class="ac-input"><textarea id="ac-text" rows="2" maxlength="1500" placeholder="${esc(tr('type_here'))}"${off}></textarea>
         <button class="btn" data-action="ac-send"${off}>${esc(tr('send'))}</button></div>
       <div class="ac-voicebar"><button class="btn alt" id="ac-mic" data-action="ac-mic"${locked ? ' disabled' : ''}>🎤 ${esc(tr('mic_start'))}</button>
-        <button class="chip${s.voiceMode ? ' on' : ''}" data-action="ac-voice" aria-pressed="${s.voiceMode ? 'true' : 'false'}">🎧 ${esc(tr(s.voiceMode ? 'voice_on' : 'voice_off'))}</button></div>
+        <button class="chip${s.voiceMode !== false ? ' on' : ''}" data-action="ac-voice" aria-pressed="${s.voiceMode !== false ? 'true' : 'false'}">🎧 ${esc(tr(s.voiceMode !== false ? 'voice_on' : 'voice_off'))}</button></div>
       ${s.messages.length ? `<div class="ac-tools"><button class="chip" data-action="ac-begin"${off}>▶ ${esc(tr('today_lesson'))}</button></div>` : ''}`;
   }
 
@@ -468,7 +471,7 @@
     const ta = $('#ac-text');
     if (ta) ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); } });
     if (tab === 'lesson' && s.notes[s.unit] === undefined) loadNotes();
-    updateMicBtn();
+    updateMicBtn(); updateStage();
   }
 
   async function loadNotes() {
@@ -554,8 +557,6 @@
     const clean = plainText(text);
     return clean ? [{ text: clean, lang: ui }] : [];
   }
-  // The same whole answer as plain text chunks for the server voice (it detects the languages itself).
-  const serverChunks = (msg) => String(msg.content).split(/```[\s\S]*?```/).flatMap((p) => chunkText(plainText(p))).filter(Boolean).slice(0, 8);
   function pickVoice(lang) {
     const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
     const base = lang.split('-')[0].toLowerCase();
@@ -564,44 +565,154 @@
   function warmVoices() {
     try { if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } } catch { /* optional */ }
   }
-  // Fallback when the phone has no voice: the server turns the tutor's own text into speech (Gemini, one steady voice per
-  // teacher), then we play it. A finished audio is kept so replaying is instant.
-  let serverAudio = null;
-  async function speakFromServer(s, msg) {
-    s.audioCache = s.audioCache || {};
-    let url = s.audioCache[msg.id];
-    if (!url) {
-      C.toast(tr('audio_loading'));
-      try {
-        const res = await fetch(`/api/academy/enrollments/${encodeURIComponent(s.id)}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + C.state.token }, body: JSON.stringify({ messageId: msg.id, parts: serverChunks(msg) }) });
-        if (!res.ok) throw new Error('tts_' + res.status);
-        url = URL.createObjectURL(await res.blob()); s.audioCache[msg.id] = url;
-      } catch (e) { serverAudio = null; console.error('Server audio failed:', e && e.message ? e.message : 'unknown'); C.toast(tr('no_audio'), true); return; }
-    }
-    const t = document.getElementById('toast'); if (t) t.hidden = true;
-    try { const el = new Audio(url); serverAudio = el; el.onended = () => { if (serverAudio === el) serverAudio = null; }; await el.play(); } catch (e) { serverAudio = null; console.error('Audio play failed:', e && e.message ? e.message : 'unknown'); C.toast(tr('no_audio'), true); }
+  // ---------------------------------------------------------------- Classroom stage: the teacher speaks, the words appear as they are said
+  const RATES = [0.9, 1, 1.15];
+  let L = null; // current lecture: { sid, mid, mode, units, i, frac, status, rate, token, showAll, groups }
+  const splitLong = (t, max) => { if (t.length <= max) return [t]; const out = []; let cur = ''; for (const w of t.split(' ')) { if (cur && (cur + ' ' + w).length > max) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } if (cur) out.push(cur); return out; };
+  const sentencesOf = (t, max) => String(t).split(/(?<=[.!?。！？])\s+/).map((x) => x.trim()).filter(Boolean).flatMap((x) => splitLong(x, max));
+  function lectureUnits(msg, course, mode) {
+    if (mode === 'device') return speechParts(msg, course, C.state.lang).flatMap((p) => sentencesOf(p.text, 220).map((text) => ({ text, lang: p.lang })));
+    return String(msg.content).split(/```[\s\S]*?```/).flatMap((p, pi) => sentencesOf(plainText(p), 380).map((text) => ({ text, piece: pi })));
   }
-  function speakMessage(mid) {
+  function groupUnits(units) {
+    const groups = []; let cur = null;
+    units.forEach((u, i) => {
+      if (cur && cur.piece === u.piece && (cur.text + ' ' + u.text).length <= 380) { cur.text += ' ' + u.text; cur.to = i; }
+      else { cur = { text: u.text, from: i, to: i, piece: u.piece }; groups.push(cur); }
+    });
+    return groups.slice(0, 8);
+  }
+  const stageEls = () => ({ cap: document.getElementById('ac-captions'), st: document.getElementById('ac-stage-status') });
+  function captionsHtml() {
+    if (!L) return '';
+    if (L.showAll) return L.units.map((u, i) => `<span class="${i === L.i && L.status === 'playing' ? 'now' : ''}">${esc(u.text)}</span>`).join(' ');
+    const shown = L.units.slice(Math.max(0, L.i - 1), L.i + 1);
+    return shown.map((u, k) => {
+      const idx = Math.max(0, L.i - 1) + k;
+      if (idx < L.i) return `<span class="past">${esc(u.text)}</span>`;
+      const words = u.text.split(' '); const n = L.status === 'done' ? words.length : Math.max(1, Math.round(words.length * Math.min(1, L.frac || 0)));
+      return `<span class="now">${esc(words.slice(0, n).join(' '))}</span>${n < words.length ? `<span class="soon"> ${esc(words.slice(n).join(' '))}</span>` : ''}`;
+    }).join(' ');
+  }
+  function updateStage() {
+    const { cap, st } = stageEls();
+    if (cap && L) cap.innerHTML = captionsHtml();
+    if (st) st.textContent = !L ? '' : tr(L.status === 'loading' ? 'stage_loading' : L.status === 'playing' ? 'stage_live' : L.status === 'paused' ? 'stage_paused' : 'stage_done');
+    const t = document.getElementById('ac-lec-toggle');
+    if (t && L) t.textContent = L.status === 'playing' || L.status === 'loading' ? `⏸ ${tr('stage_pause')}` : L.status === 'done' ? `↺ ${tr('stage_replay')}` : `▶ ${tr('stage_resume')}`;
+  }
+  function stopAudio() {
+    if (L) L.token = (L.token || 0) + 1;
+    try { if (L && L.audio) { L.audio.pause(); L.audio = null; } } catch { /* ignore */ }
+    try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch { /* ignore */ }
+    if (L && L.timer) { clearInterval(L.timer); L.timer = null; }
+  }
+  function stopLecture() { stopAudio(); L = null; }
+  function lastTeacherMsg(s) { for (let k = s.messages.length - 1; k >= 0; k -= 1) if (s.messages[k].role === 'assistant' && s.messages[k].id !== 'tmp') return s.messages[k]; return null; }
+  function startLecture(mid, mode) {
     const s = studying; if (!s) return;
-    if (serverAudio) { try { serverAudio.pause(); } catch { /* ignore */ } serverAudio = null; return; }
     const msg = s.messages.find((m) => String(m.id) === String(mid)); if (!msg) return;
-    const parts = speechParts(msg, s.course, C.state.lang).filter((x) => x.text);
-    if (!parts.length) return;
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { speakFromServer(s, msg); return; }
-    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return; }
-    // The list of voices is often empty in a phone WebView: still ask for the language and let the phone choose.
-    // If nothing starts within 3.5 s, or the phone reports a real error, the server voice takes over.
+    stopAudio();
+    const m = mode || (('speechSynthesis' in window) && typeof SpeechSynthesisUtterance !== 'undefined' ? 'device' : 'server');
+    const units = lectureUnits(msg, s.course, m).slice(0, 80);
+    if (!units.length) return;
+    L = { sid: s.id, mid: msg.id, mode: m, units, i: 0, frac: 0, status: 'loading', rate: (L && L.rate) || 1, token: (L ? L.token : 0) + 1, showAll: !!(L && L.showAll && L.mid === msg.id) };
+    if (m === 'device') runDevice(s, msg, 0); else runServer(s, msg, 0);
+    s.tab = 'teacher'; updateStage();
+  }
+  function runDevice(s, msg, from) {
+    const lec = L; const token = lec.token; lec.mode = 'device'; lec.status = 'loading';
     let started = false; let failed = false;
-    const fail = () => { if (failed || started) return; failed = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } speakFromServer(s, msg); };
-    parts.flatMap((x) => chunkText(x.text, 220, 40).map((c) => ({ text: c, lang: x.lang }))).slice(0, 40).forEach((x) => {
-      const u = new SpeechSynthesisUtterance(x.text);
-      u.lang = x.lang; u.rate = s.course.speech ? 0.85 : 0.92;
+    const fail = () => { if (failed || started || !L || L.token !== token) return; failed = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } L.units = lectureUnits(msg, s.course, 'server'); L.i = 0; runServer(s, msg, 0); };
+    lec.units.slice(from).forEach((x, k) => {
+      const idx = from + k; const u = new SpeechSynthesisUtterance(x.text);
+      u.lang = x.lang; u.rate = (s.course.speech ? 0.85 : 0.92) * lec.rate;
       const v = pickVoice(x.lang); if (v) u.voice = v;
-      u.onstart = () => { started = true; };
+      u.onstart = () => {
+        if (!L || L.token !== token) return;
+        started = true; lec.i = idx; lec.frac = 0; lec.status = 'playing'; const t0 = Date.now(); const est = Math.max(1200, x.text.length * 70 / lec.rate);
+        if (lec.timer) clearInterval(lec.timer);
+        lec.timer = setInterval(() => { if (!L || L.token !== token) { clearInterval(lec.timer); return; } lec.frac = Math.min(0.98, (Date.now() - t0) / est); updateStage(); }, 200);
+        updateStage();
+      };
+      u.onboundary = (ev) => { if (L && L.token === token && lec.i === idx && ev && ev.charIndex > 0) { lec.frac = Math.min(1, ev.charIndex / x.text.length); } };
+      u.onend = () => { if (!L || L.token !== token) return; if (idx === lec.units.length - 1) { if (lec.timer) { clearInterval(lec.timer); lec.timer = null; } lec.status = 'done'; lec.frac = 1; updateStage(); } };
       u.onerror = (ev) => { if (ev && ev.error !== 'canceled' && ev.error !== 'interrupted') fail(); };
       speechSynthesis.speak(u);
     });
     setTimeout(fail, 3500);
+  }
+  async function fetchChunk(s, msg, g, k) {
+    s.audioCache = s.audioCache || {};
+    const key = `${msg.id}:${k}`;
+    if (s.audioCache[key]) return s.audioCache[key];
+    const res = await fetch(`/api/academy/enrollments/${encodeURIComponent(s.id)}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + C.state.token }, body: JSON.stringify({ messageId: msg.id, parts: [g.text] }) });
+    if (!res.ok) throw new Error('tts_' + res.status);
+    const url = URL.createObjectURL(await res.blob()); s.audioCache[key] = url; return url;
+  }
+  async function runServer(s, msg, fromUnit) {
+    const lec = L; const token = lec.token; lec.mode = 'server'; lec.status = 'loading'; updateStage();
+    const groups = groupUnits(lec.units); lec.groups = groups;
+    const alive = () => L && L.token === token;
+    let k = Math.max(0, groups.findIndex((g) => fromUnit >= g.from && fromUnit <= g.to));
+    const pre = {};
+    try {
+      for (; k < groups.length; k += 1) {
+        const g = groups[k];
+        pre[k] = pre[k] || fetchChunk(s, msg, g, k);
+        if (k + 1 < groups.length) pre[k + 1] = pre[k + 1] || fetchChunk(s, msg, groups[k + 1], k + 1).catch(() => null);
+        const url = await pre[k]; if (!url) throw new Error('tts_missing');
+        if (!alive()) return;
+        const el = new Audio(url); el.playbackRate = lec.rate; lec.audio = el;
+        const lens = lec.units.slice(g.from, g.to + 1).map((x) => x.text.length + 1); const total = lens.reduce((a, b) => a + b, 0);
+        el.ontimeupdate = () => {
+          if (!alive() || !el.duration || !isFinite(el.duration)) return;
+          let pos = (el.currentTime / el.duration) * total; let idx = g.from;
+          for (let n = 0; n < lens.length; n += 1) { if (pos < lens[n] || n === lens.length - 1) { idx = g.from + n; lec.frac = Math.min(1, pos / lens[n]); break; } pos -= lens[n]; }
+          lec.i = idx; updateStage();
+        };
+        const ended = new Promise((resolve, reject) => { el.onended = resolve; el.onerror = () => reject(new Error('audio_error')); });
+        lec.i = g.from; lec.frac = 0;
+        try { await el.play(); } catch (e) { lec.status = 'paused'; lec.resumeUnit = g.from; updateStage(); console.error('Audio play blocked:', e && e.name ? e.name : 'unknown'); return; }
+        lec.status = 'playing'; updateStage();
+        await ended;
+        if (!alive()) return;
+      }
+      lec.status = 'done'; lec.i = lec.units.length - 1; lec.frac = 1; lec.audio = null; updateStage();
+    } catch (e) {
+      if (!alive()) return;
+      console.error('Server audio failed:', e && e.message ? e.message : 'unknown');
+      lec.status = 'paused'; lec.showAll = true; updateStage(); C.toast(tr('no_audio'), true);
+    }
+  }
+  function toggleLecture() {
+    const s = studying; if (!s) return;
+    if (!L) { const m = lastTeacherMsg(s); if (m) startLecture(m.id); return; }
+    if (L.status === 'playing' || L.status === 'loading') {
+      L.resumeUnit = L.i; stopAudioKeep(); L.status = 'paused'; updateStage(); return;
+    }
+    const msg = s.messages.find((m) => String(m.id) === String(L.mid)); if (!msg) return;
+    if (L.status === 'done') { startLecture(L.mid, L.mode); return; }
+    const from = L.resumeUnit || 0; L.token += 1; L.status = 'loading';
+    if (L.mode === 'device') runDevice(s, msg, from); else runServer(s, msg, from);
+    updateStage();
+  }
+  function stopAudioKeep() { const keep = L; stopAudio(); L = keep; }
+  function cycleRate() { if (!L) { return; } const n = RATES[(RATES.indexOf(L.rate) + 1) % RATES.length]; L.rate = n; if (L.audio) L.audio.playbackRate = n; const b = document.getElementById('ac-lec-rate'); if (b) b.textContent = `⏱ ×${n}`; }
+  function stageHtml(s, locked) {
+    const msgs = s.messages.filter((m) => m.role === 'assistant' && m.id !== 'tmp');
+    const last = msgs[msgs.length - 1];
+    const who = `${esc(s.course.teacher || '')} · ${esc(tr('virtual_teacher'))}`;
+    let inner;
+    if (s.busy) inner = `<p class="ac-stage-msg"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('stage_prep'))}</p>`;
+    else if (!last) inner = `<p class="ac-stage-msg">${esc(lg(s.course.units[s.unit].title))}</p><button class="btn block" data-action="ac-begin"${locked ? ' disabled' : ''}>▶ ${esc(tr('stage_start'))}</button>`;
+    else if (L && L.mid === last.id && L.sid === s.id) inner = `<div class="ac-captions" id="ac-captions">${captionsHtml()}</div>
+        <div class="ac-stage-ctl"><button class="btn" id="ac-lec-toggle" data-action="ac-lec-toggle"></button>
+        <button class="chip" data-action="ac-lec-replay">↺ ${esc(tr('stage_replay'))}</button><button class="chip" id="ac-lec-rate" data-action="ac-lec-rate">⏱ ×${esc(L.rate)}</button>
+        <button class="chip${L.showAll ? ' on' : ''}" data-action="ac-lec-showall">📄 ${esc(tr('stage_text'))}</button></div>`;
+    else inner = `<div class="ac-captions" id="ac-captions"><span class="past">${esc(sentencesOf(plainText(stripCode(last.content)), 380).slice(0, 2).join(' '))}</span></div>
+        <div class="ac-stage-ctl"><button class="btn" data-action="ac-lec-play">▶ ${esc(tr('stage_listen'))}</button><button class="chip" data-action="ac-begin"${locked || s.busy ? ' disabled' : ''}>⏭ ${esc(tr('today_lesson'))}</button></div>`;
+    return `<section class="ac-stage" aria-label="${esc(tr('stage_title'))}"><div class="ac-stage-top"><span class="ac-avatar" aria-hidden="true">🎓</span><div><b>${who}</b><small id="ac-stage-status"></small></div></div>${inner}</section>`;
   }
 
   // ---------------------------------------------------------------- Voice input: the learner speaks, the teacher answers aloud
@@ -655,7 +766,7 @@
       const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/chat`, { method: 'POST', body: { unitIndex: s.unit, message: text } });
       s.messages[s.messages.length - 1].id = r.user_message_id;
       s.messages.push(r.message); s.sub.used_today = r.used_today;
-      if (s.autoSpeakNext || s.voiceMode) speakId = r.message.id;
+      if (s.autoSpeakNext || s.voiceMode !== false) speakId = r.message.id;
       if (!s.progress.find((p) => p.unit_index === s.unit)) s.progress.push({ unit_index: s.unit, status: 'learning', best_score: 0 });
     } catch (e) {
       s.messages.pop();
@@ -663,7 +774,7 @@
       if (e && e.code === 'no_subscription') s.sub = null;
       C.toast(errMsg(e), true);
     } finally { s.busy = false; s.autoSpeakNext = false; renderStudy(); }
-    if (speakId && studying === s) speakMessage(speakId);
+    if (speakId && studying === s) startLecture(speakId);
   }
 
   async function startQuiz() {
@@ -728,7 +839,12 @@
     a['ac-quiz'] = () => startQuiz();
     a['ac-quick'] = (el) => quick(el.dataset.q);
     a['ac-mic'] = () => toggleMic();
-    a['ac-voice'] = () => { if (studying) { studying.voiceMode = !studying.voiceMode; if (!studying.voiceMode) { try { if (serverAudio) serverAudio.pause(); serverAudio = null; if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch { /* ignore */ } } renderStudy(); } };
+    a['ac-voice'] = () => { if (studying) { studying.voiceMode = studying.voiceMode === false; if (studying.voiceMode === false) stopLecture(); renderStudy(); } };
+    a['ac-lec-toggle'] = () => toggleLecture();
+    a['ac-lec-play'] = () => { const m = studying && lastTeacherMsg(studying); if (m) { startLecture(m.id); renderStudy(); updateStage(); } };
+    a['ac-lec-replay'] = () => { if (L) startLecture(L.mid, L.mode); };
+    a['ac-lec-rate'] = () => cycleRate();
+    a['ac-lec-showall'] = () => { if (L) { L.showAll = !L.showAll; renderStudy(); updateStage(); } };
     a['ac-tab'] = (el) => { if (!studying) return; studying.tab = el.dataset.tab; renderStudy(); };
     a['ac-submit'] = () => submitQuiz();
     a['ac-back-lesson'] = () => { if (studying) { studying.result = null; studying.quiz = null; studying.tab = 'teacher'; renderStudy(); } };
@@ -738,7 +854,7 @@
       if (Number(el.dataset.unit) === studying.unit) { renderStudy(); return; }
       location.hash = `#/academy/study/${id}?unit=${el.dataset.unit}`;
     };
-    a['ac-speak'] = (el) => speakMessage(el.dataset.mid);
+    a['ac-speak'] = (el) => { startLecture(el.dataset.mid); renderStudy(); updateStage(); };
     a['ac-report'] = (el) => reportMessage(el.dataset.mid);
     a['ac-report-send'] = (el) => sendReport(el.dataset.mid);
     startPolling();

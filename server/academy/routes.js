@@ -257,7 +257,7 @@ function mountAcademy(ctx) {
 
   // Spoken version of tutor text, for phones whose browser has no voice. Only text that is really in one of the learner's
   // own tutor messages can be spoken, there is an active subscription, and a daily limit protects the free AI quota.
-  const ttsDaily = new Map(); const TTS_DAILY_MAX = 40;
+  const ttsDaily = new Map(); const TTS_DAILY_MAX = 150;
   const normText = (s) => String(s).replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   app.post(`${P}/enrollments/:id/tts`, requireAuth, writeLimiter, ah(async (req, res) => {
     if (!claude || typeof claude.speak !== 'function' || !claude.configured) throw new HttpError(501, 'tts_unavailable');

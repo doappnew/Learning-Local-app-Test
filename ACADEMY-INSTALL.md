@@ -1,0 +1,107 @@
+# Learning Local Academy (AI tutor): install notes for Claude Code
+
+New files (copy as they are, in BOTH repos): server/academy/catalog.js, server/academy/tutor.js, server/academy/routes.js,
+db/academy.sql, public/academy.js, test/academy.test.js.
+
+Shared files with small "Academy" hooks. In the Testnet repo MERGE these changes, do NOT overwrite the file:
+- server/app.js: `require('./academy/routes')`; createApp receives `claude`; `let academy = null;`; `await academy.purgeUser(id)` in DELETE /api/me;
+  in POST /api/payments/incomplete, call `academy.handleIncomplete(id, req.user, p)` right after the user check and return its result when not null;
+  `academy = mountAcademy({...}); app.academyIdle = academy.idle;` just before the "Pi domain verification + static site" block.
+- server/index.js: build `claude` with createClaudeClient({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.AI_MODEL || 'claude-sonnet-5-5' }) and pass it to createApp.
+- public/index.html: `<script src="/academy.js">` before app.js, and one more tab `<a href="#/academy" data-tab="academy">` (between Teach and Learning).
+- public/app.js: the "Academy (AI tutor) plug-in" block before the click listener, and `${window.LLAcademy ? window.LLAcademy.homeCard() : ''}` after the hero on the home page.
+- public/i18n-v2.js: key nav_academy (en/fr).  public/styles.css: tabs grid repeat(6, 1fr) and the "Academy" CSS block at the end.
+- public/privacy.html and public/terms.html: the "AI tutor (Academy)" sections (EN + FR).
+- test/helpers.js (loads db/academy.sql, fake Claude, registerSubPayment), test/ui-harness.js, package.json test script, .env.example (ANTHROPIC_API_KEY, AI_MODEL).
+
+Database: apply db/academy.sql once on the Supabase project of each app (it is idempotent).
+Render env var to add by the owner (never in chat): ANTHROPIC_API_KEY (and optionally AI_MODEL).
+Tests: `npm test` must run flow.test.js then academy.test.js.
+
+
+## v2 (course subscriptions) - what changed
+- Message packs and credits are gone. A learner picks a course, gives level/age/goal, chooses a plan
+  (intensive 14 d / steady 30 d / relaxed 90 d; prices and daily caps are constants in server/academy/routes.js `PLANS`)
+  and pays ONCE in Pi (metadata.subscriptionId). Access runs from payment to ends_at; renewing extends it.
+- db/academy.sql drops the empty v1 tables (ai_wallets, ai_ledger, ai_purchases) and adds ai_subscriptions, ai_usage,
+  ai_notifications, ai_unit_material and profile/schedule columns on ai_enrollments. Run it once per database.
+- Daily lesson time: POST /enrollments/:id/schedule. A 60 s timer in server/index.js (`app.academyTick`) plus a lazy tick on
+  GET /notifications creates reminders. The app shows a banner (and vibrates / uses the Notification API when allowed).
+  Reminders when the app is closed are NOT guaranteed (Render free sleeps; no Web Push in this version).
+- Server/app.js needs one extra line: `app.academyTick = academy.tick;` after `app.academyIdle = academy.idle;`.
+- Server/index.js needs the setInterval calling `app.academyTick()` every 60 s.
+
+## AI engine (Gemini or Claude)
+- server/index.js now calls `createAiClient(process.env)` (server/academy/tutor.js): GEMINI_API_KEY -> Gemini (default model gemini-3.5-flash; on HTTP 404 it falls back to gemini-3.1-flash-lite then gemini-2.5-flash),
+  otherwise ANTHROPIC_API_KEY -> Claude. AI_PROVIDER and AI_MODEL override. Replace the old `createClaudeClient` block in index.js accordingly.
+- privacy.html now names the engine provider neutrally (Google Gemini or Anthropic Claude).
+
+## v3 (Academy-only app) - what changed in the interface
+The app no longer shows the teacher marketplace. Teachers, lessons, bookings, requests, reviews and the profile editor are gone from the UI.
+Server endpoints of the old marketplace are untouched and unused (they can be removed in a later cleanup).
+
+Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. icon-512.png logo, Testnet notice, network field):
+- public/app.js: old pages/actions/forms removed; new HOME strings and pageHome (hero, stats, 3 plans one under another, 4 steps, 11 module cards, why-us);
+  pageMe/pageAbout/pageAdmin simplified; routes only home/me/about/admin; 'toggle-lang' and 'goto-plans' actions.
+- public/academy.js: module cards with images, #/academy?domain=..., #/academy/mine, course cards with thumbnails, exports moduleCard and tr.
+- public/index.html: 4 tabs (Home, Courses, My courses, Me). public/i18n-v2.js: nav_academy = Courses, nav_mine.
+- public/styles.css: tabs grid 4 columns + block "Home: professional layout" at the end.
+- public/img/modules/: 6 supplied pictures (jpg: languages, math-science, arts-music, exam-prep, health, teaching, shown whole on a blurred 16:9 backdrop) + 5 drawn illustrations (svg: technology, business, trades, kids-school, other).
+- public/terms.html, public/privacy.html: rewritten for the Academy only. KEEP any Testnet notice box and the publisher line.
+- server/academy/catalog.js: 8 new courses (39 total, 11 modules), new domain "Teaching & Mentoring"; server/academy/tutor.js: style for that domain.
+- public/academy.js also: Courses page lists EVERY course under its module with a bilingual search box; home module cards list their courses.
+- test/academy.test.js: expects 11 domains and the new course ids.
+
+- Gemini fix: gemini-2.5-flash returns 404 for new keys (Google limits 2.5 models to recent users), so the default is now gemini-3.5-flash with fallbacks. Business & Finance now has a supplied picture (business.jpg; business.svg removed).
+
+## v5 — Audio (text-to-speech) for language learning
+- No server change, no DB change. Each tutor answer has a 🔊 Listen button (device speechSynthesis, free).
+- Catalog: `SPEECH` map in `server/academy/catalog.js` gives language courses a `speech` code (en-US, fr-FR, zh-CN, es-ES); `speech` is exposed in publicCourse.
+- Tutor prompt: for courses with `speech`, the AI writes target-language words in **bold** + pronunciation in parentheses; the button reads only the bold parts slowly (rate 0.85) in that language. Other courses: whole answer in the UI language.
+- Limits: depends on voices installed on the phone (Chinese often needs a voice pack); not yet tested in Pi Browser.
+
+## v6 — Professional coach prompt + drawings
+- `buildSystemPrompt` (server/academy/tutor.js): new sections PROFESSIONAL COACH ROLE (diagnose errors, no restart, real examples, unit review, honesty, safety) and DRAWINGS AND DEMONSTRATIONS (tutor emits ```svg blocks).
+- `public/academy.js`: `safeSvg()` rebuilds the SVG from a whitelist (no script/image/link/style/events/url()); invalid SVG falls back to a code block. CSS `.ac-draw`.
+- chat maxTokens 1000 -> 1600. No DB change.
+- v6b: tutor is named LIA; added LESSON SHAPE, re-explanation and reference rules (tutor.js).
+- v7: virtual teacher persona per domain (first name + 'enseignant virtuel' label, honest if asked). TEACHERS map in catalog.js; header in study view.
+
+## v8 — Owner space (admin)
+- DB: run `db/migration-v8-owner-space.sql` (tables academy_settings, academy_images, RLS on) on Testnet and Mainnet Supabase. Safe to re-run. Without it the app still works with default prices, but saving in the owner space fails.
+- Server (`server/academy/routes.js`): prices/days/caps come from academy_settings (defaults = DEFAULT_PLANS); `GET/PUT /api/academy/admin/settings`, `PUT/DELETE /api/academy/admin/images/:key`, public `GET /api/academy/domain-image/:key`, `GET /api/academy/admin/subscriptions`. Owner instructions are injected in the tutor prompt as OWNER INSTRUCTIONS, below the safety rules. `server/app.js`: the 128 kb JSON limit skips PUT /api/academy/admin/images/ (own 2.8 MB parser).
+- Front: new `public/admin.js` (loaded after academy.js in index.html); `pageAdmin` in app.js delegates to it. Pictures are resized in the browser (1200 px JPEG) and stored in the database.
+- ADMIN_USERNAMES must contain the owner (ADONASGO).
+
+## v9 — Course sheet, course room, audio and payment-button fixes
+- Course sheet (`pageCourse`): overview, required level, estimated time (units x ~45 min, labelled as an estimate), objectives, prerequisites by level, skills (unit titles), detailed programme, assessment, pace per plan. Nothing invented: all derived from the catalog.
+- Course room (`renderStudy`): header with teacher, progress, collapsible subscription, unit navigator, unit goal, tabs Lesson / Teacher / Practice. Teacher tab: chat + quick actions (explain again, another example, exercise, correct my answer, where do I struggle?). Lesson tab: AI lesson notes already generated for the unit (new read-only `GET /api/academy/enrollments/:id/material?unit=`; no AI call, no cap cost). Practice tab: quiz and explained corrections.
+- Audio: voices list is often empty in phone WebViews, so the app no longer refuses; the "no audio" message shows only if nothing starts within 3.5 s or the phone reports an error.
+- Payment button: UI-only watchdog (45 s) frees the button and says what to do when Pi never opens the payment window. Payment, approve/complete and authentication code are untouched.
+- Header: brand name no longer cut on narrow phones; username chip truncates; inputs at 16 px; 44 px touch targets; no horizontal overflow (checked at 360 and 390 px).
+
+## v10 — Payment: permission asked at payment time
+- Cause: after a restored session, `Pi.createPayment` never calls back because `Pi.authenticate` was not called with the "payments" scope in the current page.
+- `public/academy.js`: `ensurePayAuth()` runs `Pi.authenticate(['username','payments'])` BEFORE `/subscribe` and `createPayment` (once per page); refusal/failure or a different Pi account => clear EN/FR message, no `ai_subscriptions` row. An incomplete payment found then is sent to `/api/payments/incomplete` and awaited. `onError` shows the SDK message (also `console.error`, no secrets); `onCancel` is logged.
+- `public/app.js`: normal sign-in asks only `['username']`.
+- New test file `test/pay-ui.test.js` (fake window + fake Pi SDK); `package.json` test script runs it after `academy.test.js`. Server payment code unchanged.
+
+## v11 — Server voice fallback (Gemini text to speech)
+- Why: some phones/WebViews have no text-to-speech voice, so the 🔊 button stayed silent.
+- Flow: the button first uses the phone's voice; if the phone has none (or nothing starts within 3.5 s, or it reports an error) the app asks `POST /api/academy/enrollments/:id/tts {messageId, parts[]}` and plays the returned WAV.
+- Server: `createGeminiClient().speak(text)` tries `AI_TTS_MODEL` if set, else gemini-3.8-flash-lite-tts, gemini-3.8-flash-tts, gemini-3.1-flash-tts-preview (404/400 moves to the next). Raw PCM is wrapped as WAV. Only text that really belongs to the learner's own tutor message is accepted, an active subscription is required, 40 audios per learner per day, failures return 503 `tts_unavailable`. Claude engine: 501 (no TTS).
+- Not verified against the real Gemini API from the build machine: model availability depends on the API key's account and quota. Optional env var `AI_TTS_MODEL` forces a model.
+- Test harness: `test/ui-harness.js` fake engine has `speak()`.
+
+## v12 — Whole-answer audio, voice questions, steady teacher voices
+- Listen now reads the WHOLE tutor answer (drawings and code skipped). Phone voice: language-course bold words in the course language, explanations in the learner's language, rate 0.85/0.92. Server voice: the whole answer (up to 8 chunks of 380 characters), one WAV per message, cached client-side.
+- Voice per teacher (`VOICES`/`voiceFor` in catalog.js: Afi Kore, Joseph Charon, Jean Orus, Koffi Fenrir, Sènami Aoede, Donatien Puck, Gildas Orus, Rosine Leda, Nadège Zephyr, Armand Charon, Florent Orus) and a calm, warm, face-to-face style (`speech_metadata.style` for gemini-3.8 TTS, spoken instruction for the preview model).
+- Voice input: 🎤 button (MediaRecorder, max 60 s) -> `POST /api/academy/enrollments/:id/stt {mime, data(base64)}` -> Gemini transcription -> sent as a normal chat message (counts 1) -> the answer is read aloud automatically. Toggle "Spoken answers" reads every answer. Limits: active subscription, audio types allowlist, 2 MB, 60 per learner per day, 501 with the Claude engine. `server/app.js` skips the 128 kb JSON limit for that route (own 3 MB parser).
+- Needs microphone permission in the browser; if Pi Browser blocks it the app says so and the learner types instead.
+- privacy.html mentions the voice features.
+
+## v13 — Classroom stage (live captions)
+- `public/academy.js`: new `startLecture`, `stageHtml`, `updateStage` (`#ac-captions`); the teacher speaks the lesson and the words appear as they are said (device voice per sentence, or server voice chunk by chunk). Controls: pause/resume, replay, speed, show all text. Written conversation moved into a collapsed `<details class="ac-history">`. Spoken answers are on by default.
+- `public/styles.css`: `.ac-stage`, `.ac-captions`, `.ac-history` (appended at the end).
+- `server/academy/routes.js`: `TTS_DAILY_MAX` 40 -> 150 (several chunks per lesson).
+- No database change, no change to payment/auth.
