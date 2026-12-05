@@ -110,3 +110,6 @@ Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. i
 ## v14 — Room layout
 - public/academy.js renderTeacherTab: one coloured block per tool (stage navy, microphone orange, written question green, quick requests amber, written conversation grey), with titles and short help; strings sec_*.
 - public/styles.css: v14 block appended at the end. No server or DB change.
+
+## v15 — Voice quota
+- Cause of audio stopping: Gemini TTS answered 429 (free quota) after the first pieces. Fix: server tries the next TTS model on 429/5xx; client sends ~1100-character requests (3x fewer), retries with 6/15/30 s waits and shows "voice busy" status.

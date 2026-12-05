@@ -171,7 +171,7 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = []
       const order = ttsWorking ? [ttsWorking, ...models.filter((m) => m !== ttsWorking)] : models;
       let lastErr;
       for (const m of order) {
-        try { const b = await speakWith(m, text, voice); ttsWorking = m; return b; } catch (e) { lastErr = e; if (e.status !== 404 && e.status !== 400) throw e; }
+        try { const b = await speakWith(m, text, voice); ttsWorking = m; return b; } catch (e) { lastErr = e; if (![404, 400, 429, 500, 502, 503].includes(e.status)) throw e; }
       }
       throw lastErr;
     },

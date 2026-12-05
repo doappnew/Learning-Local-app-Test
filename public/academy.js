@@ -37,7 +37,7 @@
       voice_on: 'Spoken answers: on', voice_off: 'Spoken answers: off',
       listen: 'Listen',
       sec_mic: 'Speak to the teacher', sec_mic_h: 'Press the microphone, ask your question aloud, then press Stop.', sec_ask: 'Write a question', sec_ask_h: 'Type your answer or question, then send.', sec_quick: 'Quick requests', sec_quick_h: 'One tap to ask the teacher.', sec_text_h: '(optional)',
-      stage_title: 'Classroom', stage_start: 'Start the course', stage_listen: 'Listen to the lesson', stage_pause: 'Pause', stage_resume: 'Resume', stage_replay: 'Replay', stage_text: 'All text', stage_prep: 'The teacher is preparing the lesson…', stage_loading: 'Preparing the voice…', stage_live: 'Speaking…', stage_paused: 'Paused — press Resume', stage_done: 'Lesson finished. Ask a question or continue.', stage_hist: 'Written conversation',
+      stage_title: 'Classroom', stage_start: 'Start the course', stage_listen: 'Listen to the lesson', stage_pause: 'Pause', stage_resume: 'Resume', stage_replay: 'Replay', stage_text: 'All text', stage_prep: 'The teacher is preparing the lesson…', stage_loading: 'Preparing the voice…', stage_wait: 'The voice is busy, trying again in a few seconds…', stage_live: 'Speaking…', stage_paused: 'Paused — press Resume', stage_done: 'Lesson finished. Ask a question or continue.', stage_hist: 'Written conversation',
       tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
       q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
       m_explain: 'Please explain this again in a simpler way.', m_example: 'Please give me another example.', m_exercise: 'Please give me one exercise adapted to my level.',
@@ -94,7 +94,7 @@
       voice_on: 'Réponses parlées : activées', voice_off: 'Réponses parlées : désactivées',
       listen: 'Écouter',
       sec_mic: 'Parler à l\'enseignant', sec_mic_h: 'Appuyez sur le micro, posez votre question à voix haute, puis sur Stop.', sec_ask: 'Écrire une question', sec_ask_h: 'Tapez votre réponse ou votre question, puis envoyez.', sec_quick: 'Demandes rapides', sec_quick_h: 'Un appui pour demander à l\'enseignant.', sec_text_h: '(facultatif)',
-      stage_title: 'Salle de classe', stage_start: 'Démarrer le cours', stage_listen: 'Écouter la leçon', stage_pause: 'Pause', stage_resume: 'Reprendre', stage_replay: 'Réécouter', stage_text: 'Tout le texte', stage_prep: 'L\'enseignant prépare la leçon…', stage_loading: 'Préparation de la voix…', stage_live: 'Parle…', stage_paused: 'En pause — appuyez sur Reprendre', stage_done: 'Leçon terminée. Posez une question ou continuez.', stage_hist: 'Conversation écrite',
+      stage_title: 'Salle de classe', stage_start: 'Démarrer le cours', stage_listen: 'Écouter la leçon', stage_pause: 'Pause', stage_resume: 'Reprendre', stage_replay: 'Réécouter', stage_text: 'Tout le texte', stage_prep: 'L\'enseignant prépare la leçon…', stage_loading: 'Préparation de la voix…', stage_wait: 'La voix est très sollicitée, nouvel essai dans quelques secondes…', stage_live: 'Parle…', stage_paused: 'En pause — appuyez sur Reprendre', stage_done: 'Leçon terminée. Posez une question ou continuez.', stage_hist: 'Conversation écrite',
       tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
       q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
       m_explain: 'Peux-tu m\'expliquer cela à nouveau, plus simplement ?', m_example: 'Peux-tu me donner un autre exemple ?', m_exercise: 'Peux-tu me donner un exercice adapté à mon niveau ?',
@@ -576,13 +576,17 @@
     if (mode === 'device') return speechParts(msg, course, C.state.lang).flatMap((p) => sentencesOf(p.text, 220).map((text) => ({ text, lang: p.lang })));
     return String(msg.content).split(/```[\s\S]*?```/).flatMap((p, pi) => sentencesOf(plainText(p), 380).map((text) => ({ text, piece: pi })));
   }
+  // Few, long requests (about 1100 characters each, sent as parts of at most 380) keep us inside the free voice quota.
   function groupUnits(units) {
     const groups = []; let cur = null;
     units.forEach((u, i) => {
-      if (cur && cur.piece === u.piece && (cur.text + ' ' + u.text).length <= 380) { cur.text += ' ' + u.text; cur.to = i; }
-      else { cur = { text: u.text, from: i, to: i, piece: u.piece }; groups.push(cur); }
+      if (cur && cur.piece === u.piece && cur.len + 1 + u.text.length <= 1100 && (cur.parts[cur.parts.length - 1].length + 1 + u.text.length <= 380 || cur.parts.length < 8)) {
+        const last = cur.parts.length - 1;
+        if (cur.parts[last].length + 1 + u.text.length <= 380) cur.parts[last] += ' ' + u.text; else cur.parts.push(u.text);
+        cur.len += 1 + u.text.length; cur.to = i;
+      } else { cur = { from: i, to: i, piece: u.piece, parts: [u.text], len: u.text.length }; groups.push(cur); }
     });
-    return groups.slice(0, 8);
+    return groups.slice(0, 12);
   }
   const stageEls = () => ({ cap: document.getElementById('ac-captions'), st: document.getElementById('ac-stage-status') });
   function captionsHtml() {
@@ -599,7 +603,7 @@
   function updateStage() {
     const { cap, st } = stageEls();
     if (cap && L) cap.innerHTML = captionsHtml();
-    if (st) st.textContent = !L ? '' : tr(L.status === 'loading' ? 'stage_loading' : L.status === 'playing' ? 'stage_live' : L.status === 'paused' ? 'stage_paused' : 'stage_done');
+    if (st) st.textContent = !L ? '' : tr(L.status === 'waiting' ? 'stage_wait' : L.status === 'loading' ? 'stage_loading' : L.status === 'playing' ? 'stage_live' : L.status === 'paused' ? 'stage_paused' : 'stage_done');
     const t = document.getElementById('ac-lec-toggle');
     if (t && L) t.textContent = L.status === 'playing' || L.status === 'loading' ? `⏸ ${tr('stage_pause')}` : L.status === 'done' ? `↺ ${tr('stage_replay')}` : `▶ ${tr('stage_resume')}`;
   }
@@ -644,13 +648,20 @@
     });
     setTimeout(fail, 3500);
   }
-  async function fetchChunk(s, msg, g, k) {
+  async function fetchChunk(s, msg, g, k, onWait) {
     s.audioCache = s.audioCache || {};
     const key = `${msg.id}:${k}`;
     if (s.audioCache[key]) return s.audioCache[key];
-    const res = await fetch(`/api/academy/enrollments/${encodeURIComponent(s.id)}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + C.state.token }, body: JSON.stringify({ messageId: msg.id, parts: [g.text] }) });
-    if (!res.ok) throw new Error('tts_' + res.status);
-    const url = URL.createObjectURL(await res.blob()); s.audioCache[key] = url; return url;
+    let lastErr;
+    for (const wait of [0, 6000, 15000, 30000]) {
+      if (wait) { if (onWait) onWait(); await new Promise((r) => setTimeout(r, wait)); }
+      try {
+        const res = await fetch(`/api/academy/enrollments/${encodeURIComponent(s.id)}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + C.state.token }, body: JSON.stringify({ messageId: msg.id, parts: g.parts }) });
+        if (!res.ok) { const e = new Error('tts_' + res.status); e.status = res.status; throw e; }
+        const url = URL.createObjectURL(await res.blob()); s.audioCache[key] = url; return url;
+      } catch (e) { lastErr = e; if (![429, 502, 503, 504].includes(e.status) && e.status) throw e; }
+    }
+    throw lastErr;
   }
   async function runServer(s, msg, fromUnit) {
     const lec = L; const token = lec.token; lec.mode = 'server'; lec.status = 'loading'; updateStage();
@@ -661,8 +672,8 @@
     try {
       for (; k < groups.length; k += 1) {
         const g = groups[k];
-        pre[k] = pre[k] || fetchChunk(s, msg, g, k);
-        if (k + 1 < groups.length) pre[k + 1] = pre[k + 1] || fetchChunk(s, msg, groups[k + 1], k + 1).catch(() => null);
+        pre[k] = pre[k] || fetchChunk(s, msg, g, k, () => { if (alive() && lec.status !== 'playing') { lec.status = 'waiting'; updateStage(); } });
+        if (k + 1 < groups.length) pre[k + 1] = pre[k + 1] || fetchChunk(s, msg, groups[k + 1], k + 1, null).catch(() => null);
         const url = await pre[k]; if (!url) throw new Error('tts_missing');
         if (!alive()) return;
         const el = new Audio(url); el.playbackRate = lec.rate; lec.audio = el;
