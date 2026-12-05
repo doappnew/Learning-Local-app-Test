@@ -24,6 +24,7 @@ const { createApp } = require('../server/app');
   let n = 0;
   const claude = {
     configured: true,
+    async transcribe() { return 'Peux-tu expliquer encore, s\'il te plaît ?'; },
     async speak() { const pcm = Buffer.alloc(4800); const w = Buffer.alloc(44); w.write('RIFF', 0); w.writeUInt32LE(36 + pcm.length, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22); w.writeUInt32LE(24000, 24); w.writeUInt32LE(48000, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(pcm.length, 40); return Buffer.concat([w, pcm]); },
     async complete({ system }) {
       await new Promise((r) => setTimeout(r, 400));

@@ -397,6 +397,51 @@ async function main() {
     env.claudeState.ttsFail = false;
   });
 
+  await t('voice input: recording to text needs a subscription, a real audio type, a small file, and has a daily limit', async () => {
+    const eid = (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id;
+    const url = `/api/academy/enrollments/${eid}/stt`;
+    const audio = Buffer.alloc(1200, 7).toString('base64');
+    const ok = await call('POST', url, { token: B.token, body: { mime: 'audio/webm;codecs=opus', data: audio } });
+    assert.equal(ok.status, 200); assert.match(ok.data.text, /Bonjour professeur/);
+    assert.equal((await call('POST', url, { token: B.token, body: { mime: 'text/html', data: audio } })).status, 400);
+    assert.equal((await call('POST', url, { token: B.token, body: { mime: 'audio/webm', data: 'AAAA' } })).status, 400);
+    assert.equal((await call('POST', url, { token: B.token, body: { mime: 'audio/webm', data: Buffer.alloc(2_100_000, 1).toString('base64') } })).status, 400);
+    assert.equal((await call('POST', url, { token: AD.token, body: { mime: 'audio/webm', data: audio } })).status, 404);
+    assert.equal((await call('POST', url, { body: { mime: 'audio/webm', data: audio } })).status, 401);
+    env.claudeState.sttFail = true;
+    assert.equal((await call('POST', url, { token: B.token, body: { mime: 'audio/webm', data: audio } })).status, 503);
+    env.claudeState.sttFail = false;
+    // the spoken question costs nothing until it is sent to the teacher as a normal message
+    const before = (await call('GET', `/api/academy/enrollments/${eid}`, { token: B.token })).data.subscription.used_today;
+    await call('POST', url, { token: B.token, body: { mime: 'audio/webm', data: audio } });
+    assert.equal((await call('GET', `/api/academy/enrollments/${eid}`, { token: B.token })).data.subscription.used_today, before);
+  });
+
+  await t('teacher voice: each teacher keeps one steady voice and a patient face-to-face style', async () => {
+    const { voiceFor } = require('../server/academy/catalog');
+    assert.equal(voiceFor('Afi'), 'Kore'); assert.equal(voiceFor('Joseph'), 'Charon'); assert.equal(voiceFor('Inconnu'), 'Kore');
+    const eid = (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id;
+    const r = await chat(B, eid, 'voice please'); const mid = r.data.message.id;
+    const res = await call('POST', `/api/academy/enrollments/${eid}/tts`, { token: B.token, body: { messageId: mid, parts: ['here is one small idea.'] } });
+    assert.equal(res.status, 200);
+    assert.equal(env.ttsOpts[env.ttsOpts.length - 1].voice, 'Charon');
+    const seen = [];
+    const f = async (u, o) => { seen.push(JSON.parse(o.body).contents[0].parts[0]); return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('RIFFxxxxWAVE').toString('base64') } }] } }] }) }; };
+    await tutor.createGeminiClient({ apiKey: 'k', model: 'm', ttsModels: ['gemini-3.8-flash-tts'], fetchImpl: f }).speak('Hello', { voice: 'Charon' });
+    await tutor.createGeminiClient({ apiKey: 'k', model: 'm', ttsModels: ['gemini-3.1-flash-tts-preview'], fetchImpl: f }).speak('Hello', { voice: 'Charon' });
+    assert.match(seen[0].speech_metadata.style, /patient teacher/); assert.equal(seen[0].text, 'Hello');
+    assert.match(seen[1].text, /patient teacher[\s\S]*Hello/);
+  });
+
+  await t('engine: Gemini transcription sends the recording as inline audio and returns clean text', async () => {
+    let body;
+    const f = async (u, o) => { body = JSON.parse(o.body); return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '  Comment  dit-on merci ?  ' }] } }] }) }; };
+    const g = tutor.createGeminiClient({ apiKey: 'k', model: 'm', fetchImpl: f });
+    assert.equal(await g.transcribe({ audio: Buffer.from('abc'), mime: 'audio/webm' }), 'Comment dit-on merci ?');
+    assert.equal(body.contents[0].parts[1].inlineData.mimeType, 'audio/webm');
+    assert.equal(body.contents[0].parts[1].inlineData.data, Buffer.from('abc').toString('base64'));
+  });
+
   await t('engine: Gemini text to speech wraps raw audio, keeps WAV, and tries the next model on 404', async () => {
     const seen = [];
     const pcm = Buffer.alloc(100, 1);

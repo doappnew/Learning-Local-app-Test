@@ -443,6 +443,9 @@ const TEACHERS = {
   'Health & Wellness': 'Nadège', 'Teaching & Mentoring': 'Armand', 'Other': 'Florent',
 };
 for (const c of COURSES) c.teacher = TEACHERS[c.domain] || 'Florent';
+// A steady voice per teacher (names of Gemini prebuilt voices): the learner always hears the same "person" for a given teacher.
+const VOICES = { Afi: 'Kore', Joseph: 'Charon', Jean: 'Orus', Koffi: 'Fenrir', 'Sènami': 'Aoede', Donatien: 'Puck', Gildas: 'Orus', Rosine: 'Leda', 'Nadège': 'Zephyr', Armand: 'Charon', Florent: 'Orus' };
+const voiceFor = (teacherName) => VOICES[teacherName] || 'Kore';
 
 // Public shape (no tutor-only fields).
 function publicCourse(c, withUnits) {
@@ -451,4 +454,4 @@ function publicCourse(c, withUnits) {
   return base;
 }
 
-module.exports = { DOMAINS, COURSES, COURSE_BY_ID, publicCourse };
+module.exports = { DOMAINS, COURSES, COURSE_BY_ID, publicCourse, voiceFor };

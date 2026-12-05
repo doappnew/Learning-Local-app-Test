@@ -31,7 +31,10 @@
       mine_title: 'My courses', mine_empty: 'You have no course yet. Choose one to start.', all_modules: 'All modules', n_courses: 'courses', back_modules: '← All modules',
       search_ph: 'Search a course…', no_match: 'No course matches your search.', all_fields: 'All fields of study', see_course: 'See the course',
       pay_auth_failed: 'Pi did not authorise payments. Accept the permission in Pi Browser, then try again.', pay_auth_mismatch: 'The Pi account in Pi Browser is not the one signed in here. Sign out and sign in again with the same account.', pay_sdk_error: 'Pi reported an error',
-      audio_loading: 'Preparing the audio…',
+      audio_loading: 'Preparing the audio… (long answers take a few seconds)',
+      mic_start: 'Speak', mic_stop: 'Stop', mic_unavailable: 'The microphone is not available in this browser. Type your question instead.', mic_denied: 'Microphone access was refused. Allow it in the browser, or type your question.',
+      mic_too_short: 'The recording was too short. Press the microphone, speak, then press Stop.', mic_transcribing: 'Listening to your question…', mic_nothing: 'I could not hear any speech. Try again, closer to the microphone.', stt_failed: 'Your voice message could not be processed. Try again or type your question.',
+      voice_on: 'Spoken answers: on', voice_off: 'Spoken answers: off',
       listen: 'Listen',
       tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
       q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
@@ -83,7 +86,10 @@
       mine_title: 'Mes cours', mine_empty: 'Vous n\'avez pas encore de cours. Choisissez-en un pour commencer.', all_modules: 'Tous les modules', n_courses: 'cours', back_modules: '← Tous les modules',
       search_ph: 'Chercher une filière…', no_match: 'Aucun cours ne correspond à votre recherche.', all_fields: 'Toutes les filières', see_course: 'Voir le cours',
       pay_auth_failed: 'Pi n\'a pas autorisé les paiements. Acceptez la permission dans Pi Browser, puis réessayez.', pay_auth_mismatch: 'Le compte Pi de Pi Browser n\'est pas celui connecté ici. Déconnectez-vous puis reconnectez-vous avec le même compte.', pay_sdk_error: 'Pi a signalé une erreur',
-      audio_loading: 'Préparation de l\'audio…',
+      audio_loading: 'Préparation de l\'audio… (les longues réponses prennent quelques secondes)',
+      mic_start: 'Parler', mic_stop: 'Arrêter', mic_unavailable: 'Le micro n\'est pas disponible dans ce navigateur. Écrivez votre question.', mic_denied: 'L\'accès au micro a été refusé. Autorisez-le dans le navigateur, ou écrivez votre question.',
+      mic_too_short: 'L\'enregistrement était trop court. Appuyez sur le micro, parlez, puis appuyez sur Arrêter.', mic_transcribing: 'J\'écoute votre question…', mic_nothing: 'Je n\'ai entendu aucune parole. Réessayez, plus près du micro.', stt_failed: 'Votre message vocal n\'a pas pu être traité. Réessayez ou écrivez votre question.',
+      voice_on: 'Réponses parlées : activées', voice_off: 'Réponses parlées : désactivées',
       listen: 'Écouter',
       tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
       q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
@@ -426,6 +432,8 @@
       <div class="ac-quick">${['explain', 'example', 'exercise', 'correct', 'weak'].map((k) => `<button class="chip" data-action="ac-quick" data-q="${k}"${off}>${esc(tr('q_' + k))}</button>`).join('')}</div>
       <div class="ac-input"><textarea id="ac-text" rows="2" maxlength="1500" placeholder="${esc(tr('type_here'))}"${off}></textarea>
         <button class="btn" data-action="ac-send"${off}>${esc(tr('send'))}</button></div>
+      <div class="ac-voicebar"><button class="btn alt" id="ac-mic" data-action="ac-mic"${locked ? ' disabled' : ''}>🎤 ${esc(tr('mic_start'))}</button>
+        <button class="chip${s.voiceMode ? ' on' : ''}" data-action="ac-voice" aria-pressed="${s.voiceMode ? 'true' : 'false'}">🎧 ${esc(tr(s.voiceMode ? 'voice_on' : 'voice_off'))}</button></div>
       ${s.messages.length ? `<div class="ac-tools"><button class="chip" data-action="ac-begin"${off}>▶ ${esc(tr('today_lesson'))}</button></div>` : ''}`;
   }
 
@@ -460,6 +468,7 @@
     const ta = $('#ac-text');
     if (ta) ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); } });
     if (tab === 'lesson' && s.notes[s.unit] === undefined) loadNotes();
+    updateMicBtn();
   }
 
   async function loadNotes() {
@@ -526,14 +535,27 @@
 
   // ---------------------------------------------------------------- Audio (device text-to-speech, no server cost)
   const plainText = (t) => String(t).replace(/```[\s\S]*?```/g, ' ').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+  const stripCode = (t) => String(t).replace(/```[\s\S]*?```/g, ' ');
+  const chunkText = (t, max = 380, limit = 8) => { const out = []; let cur = ''; for (const w of String(t).split(/(?<=[.!?。！？])\s+/)) { if (cur && (cur + ' ' + w).length > max) { out.push(cur); cur = w.slice(0, max); } else cur = (cur ? cur + ' ' : '') + w.slice(0, max); } if (cur) out.push(cur); return out.slice(0, limit); };
+  // The WHOLE answer, in order, for the phone's own voice: words of the language being taught (in bold) are spoken in that
+  // language, the explanations in the learner's language. Drawings and code are skipped.
   function speechParts(msg, course, uiLang) {
-    const text = String(msg.content);
+    const ui = uiLang === 'fr' ? 'fr-FR' : 'en-US';
+    const text = stripCode(msg.content);
+    const out = [];
     if (course.speech) {
-      const bold = [...text.matchAll(/\*\*(.+?)\*\*/g)].map((m) => plainText(m[1])).filter((x) => /\p{L}/u.test(x));
-      if (bold.length) return bold.map((x) => ({ text: x, lang: course.speech }));
+      for (const piece of text.split(/(\*\*.+?\*\*)/g)) {
+        const bold = /^\*\*(.+)\*\*$/.exec(piece);
+        const clean = plainText(bold ? bold[1] : piece);
+        if (/\p{L}/u.test(clean)) out.push({ text: clean, lang: bold ? course.speech : ui });
+      }
+      if (out.length) return out;
     }
-    return [{ text: plainText(text), lang: uiLang === 'fr' ? 'fr-FR' : 'en-US' }];
+    const clean = plainText(text);
+    return clean ? [{ text: clean, lang: ui }] : [];
   }
+  // The same whole answer as plain text chunks for the server voice (it detects the languages itself).
+  const serverChunks = (msg) => String(msg.content).split(/```[\s\S]*?```/).flatMap((p) => chunkText(plainText(p))).filter(Boolean).slice(0, 8);
   function pickVoice(lang) {
     const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
     const base = lang.split('-')[0].toLowerCase();
@@ -542,21 +564,22 @@
   function warmVoices() {
     try { if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } } catch { /* optional */ }
   }
-  // Fallback when the phone has no voice: the server turns the tutor's own text into speech (Gemini), then we play it.
+  // Fallback when the phone has no voice: the server turns the tutor's own text into speech (Gemini, one steady voice per
+  // teacher), then we play it. A finished audio is kept so replaying is instant.
   let serverAudio = null;
-  const chunkText = (t) => { const out = []; let cur = ''; for (const w of String(t).split(/(?<=[.!?。！？])\s+/)) { if ((cur + ' ' + w).length > 380) { if (cur) out.push(cur); cur = w.slice(0, 380); } else cur = (cur ? cur + ' ' : '') + w; } if (cur) out.push(cur); return out.slice(0, 4); };
-  async function speakFromServer(s, msg, parts) {
-    C.toast(tr('audio_loading'));
-    try {
-      const texts = parts.flatMap((x) => chunkText(x.text));
-      const res = await fetch(`/api/academy/enrollments/${encodeURIComponent(s.id)}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + C.state.token }, body: JSON.stringify({ messageId: msg.id, parts: texts }) });
-      if (!res.ok) throw new Error('tts_' + res.status);
-      const url = URL.createObjectURL(await res.blob());
-      const el = new Audio(url); serverAudio = el;
-      el.onended = () => { URL.revokeObjectURL(url); if (serverAudio === el) serverAudio = null; };
-      const t = document.getElementById('toast'); if (t) t.hidden = true;
-      await el.play();
-    } catch (e) { serverAudio = null; console.error('Server audio failed:', e && e.message ? e.message : 'unknown'); C.toast(tr('no_audio'), true); }
+  async function speakFromServer(s, msg) {
+    s.audioCache = s.audioCache || {};
+    let url = s.audioCache[msg.id];
+    if (!url) {
+      C.toast(tr('audio_loading'));
+      try {
+        const res = await fetch(`/api/academy/enrollments/${encodeURIComponent(s.id)}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + C.state.token }, body: JSON.stringify({ messageId: msg.id, parts: serverChunks(msg) }) });
+        if (!res.ok) throw new Error('tts_' + res.status);
+        url = URL.createObjectURL(await res.blob()); s.audioCache[msg.id] = url;
+      } catch (e) { serverAudio = null; console.error('Server audio failed:', e && e.message ? e.message : 'unknown'); C.toast(tr('no_audio'), true); return; }
+    }
+    const t = document.getElementById('toast'); if (t) t.hidden = true;
+    try { const el = new Audio(url); serverAudio = el; el.onended = () => { if (serverAudio === el) serverAudio = null; }; await el.play(); } catch (e) { serverAudio = null; console.error('Audio play failed:', e && e.message ? e.message : 'unknown'); C.toast(tr('no_audio'), true); }
   }
   function speakMessage(mid) {
     const s = studying; if (!s) return;
@@ -564,21 +587,60 @@
     const msg = s.messages.find((m) => String(m.id) === String(mid)); if (!msg) return;
     const parts = speechParts(msg, s.course, C.state.lang).filter((x) => x.text);
     if (!parts.length) return;
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { speakFromServer(s, msg, parts); return; }
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { speakFromServer(s, msg); return; }
     if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return; }
     // The list of voices is often empty in a phone WebView: still ask for the language and let the phone choose.
     // If nothing starts within 3.5 s, or the phone reports a real error, the server voice takes over.
     let started = false; let failed = false;
-    const fail = () => { if (failed || started) return; failed = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } speakFromServer(s, msg, parts); };
-    parts.forEach((x) => {
-      const u = new SpeechSynthesisUtterance(x.text.slice(0, 600));
-      u.lang = x.lang; u.rate = s.course.speech ? 0.85 : 1;
+    const fail = () => { if (failed || started) return; failed = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } speakFromServer(s, msg); };
+    parts.flatMap((x) => chunkText(x.text, 220, 40).map((c) => ({ text: c, lang: x.lang }))).slice(0, 40).forEach((x) => {
+      const u = new SpeechSynthesisUtterance(x.text);
+      u.lang = x.lang; u.rate = s.course.speech ? 0.85 : 0.92;
       const v = pickVoice(x.lang); if (v) u.voice = v;
       u.onstart = () => { started = true; };
       u.onerror = (ev) => { if (ev && ev.error !== 'canceled' && ev.error !== 'interrupted') fail(); };
       speechSynthesis.speak(u);
     });
     setTimeout(fail, 3500);
+  }
+
+  // ---------------------------------------------------------------- Voice input: the learner speaks, the teacher answers aloud
+  let rec = null;
+  const blobToBase64 = (blob) => new Promise((resolve, reject) => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result).split(',')[1] || ''); fr.onerror = reject; fr.readAsDataURL(blob); });
+  function updateMicBtn() {
+    const b = document.getElementById('ac-mic'); if (!b) return;
+    if (rec) { const sec = Math.floor((Date.now() - rec.t0) / 1000); b.textContent = `⏹ ${tr('mic_stop')} ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; b.classList.add('rec'); }
+    else { b.textContent = `🎤 ${tr('mic_start')}`; b.classList.remove('rec'); }
+  }
+  async function toggleMic() {
+    const s = studying; if (!s || s.busy) return;
+    if (rec) { if (rec.r.state !== 'inactive') rec.r.stop(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { C.toast(tr('mic_unavailable'), true); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { console.error('Microphone refused:', e && e.name ? e.name : 'unknown'); C.toast(tr('mic_denied'), true); return; }
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) => window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    let r;
+    try { r = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch { stream.getTracks().forEach((t) => t.stop()); C.toast(tr('mic_unavailable'), true); return; }
+    rec = { r, stream, chunks: [], t0: Date.now(), mime: (r.mimeType || mime || 'audio/webm') };
+    rec.timer = setInterval(() => { updateMicBtn(); if (rec && Date.now() - rec.t0 > 60000 && rec.r.state !== 'inactive') rec.r.stop(); }, 500);
+    r.ondataavailable = (ev) => { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
+    r.onstop = () => finishMic();
+    r.start(); updateMicBtn();
+  }
+  async function finishMic() {
+    const cur = rec; if (!cur) return;
+    rec = null; clearInterval(cur.timer); cur.stream.getTracks().forEach((t) => t.stop()); updateMicBtn();
+    const s = studying; if (!s) return;
+    const blob = new Blob(cur.chunks, { type: cur.mime });
+    if (blob.size < 800 || Date.now() - cur.t0 < 700) { C.toast(tr('mic_too_short'), true); return; }
+    C.toast(tr('mic_transcribing'));
+    try {
+      const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/stt`, { method: 'POST', body: { mime: cur.mime, data: await blobToBase64(blob) } });
+      const t = document.getElementById('toast'); if (t) t.hidden = true;
+      if (!r.text) { C.toast(tr('mic_nothing'), true); return; }
+      s.autoSpeakNext = true;
+      send(r.text);
+    } catch (e) { C.toast(e && e.code === 'no_subscription' ? errMsg(e) : tr('stt_failed'), true); }
   }
 
   async function send(textOverride) {
@@ -588,17 +650,20 @@
     if (!text) return;
     s.messages.push({ id: 'tmp', role: 'user', content: text });
     s.busy = true; renderStudy();
+    let speakId = null;
     try {
       const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/chat`, { method: 'POST', body: { unitIndex: s.unit, message: text } });
       s.messages[s.messages.length - 1].id = r.user_message_id;
       s.messages.push(r.message); s.sub.used_today = r.used_today;
+      if (s.autoSpeakNext || s.voiceMode) speakId = r.message.id;
       if (!s.progress.find((p) => p.unit_index === s.unit)) s.progress.push({ unit_index: s.unit, status: 'learning', best_score: 0 });
     } catch (e) {
       s.messages.pop();
       if (e && e.code === 'daily_limit') s.sub.used_today = s.sub.daily_cap;
       if (e && e.code === 'no_subscription') s.sub = null;
       C.toast(errMsg(e), true);
-    } finally { s.busy = false; renderStudy(); }
+    } finally { s.busy = false; s.autoSpeakNext = false; renderStudy(); }
+    if (speakId && studying === s) speakMessage(speakId);
   }
 
   async function startQuiz() {
@@ -662,6 +727,8 @@
     a['ac-send'] = () => send();
     a['ac-quiz'] = () => startQuiz();
     a['ac-quick'] = (el) => quick(el.dataset.q);
+    a['ac-mic'] = () => toggleMic();
+    a['ac-voice'] = () => { if (studying) { studying.voiceMode = !studying.voiceMode; if (!studying.voiceMode) { try { if (serverAudio) serverAudio.pause(); serverAudio = null; if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch { /* ignore */ } } renderStudy(); } };
     a['ac-tab'] = (el) => { if (!studying) return; studying.tab = el.dataset.tab; renderStudy(); };
     a['ac-submit'] = () => submitQuiz();
     a['ac-back-lesson'] = () => { if (studying) { studying.result = null; studying.quiz = null; studying.tab = 'teacher'; renderStudy(); } };

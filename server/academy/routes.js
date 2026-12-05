@@ -1,5 +1,5 @@
 'use strict';
-const { COURSES, COURSE_BY_ID, DOMAINS, publicCourse } = require('./catalog');
+const { COURSES, COURSE_BY_ID, DOMAINS, publicCourse, voiceFor } = require('./catalog');
 const { zonedToUtc, localParts } = require('../booking');
 const tutor = require('./tutor');
 
@@ -261,8 +261,9 @@ function mountAcademy(ctx) {
   const normText = (s) => String(s).replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   app.post(`${P}/enrollments/:id/tts`, requireAuth, writeLimiter, ah(async (req, res) => {
     if (!claude || typeof claude.speak !== 'function' || !claude.configured) throw new HttpError(501, 'tts_unavailable');
-    const { e } = await loadEnrollment(req);
+    const { e, course } = await loadEnrollment(req);
     await requireAccess(e);
+    const st = await loadSettings();
     const b = req.body || {};
     if (!/^\d{1,15}$/.test(String(b.messageId || ''))) throw bad('message_invalid');
     const msg = (await q("select content from ai_messages where id = $1 and enrollment_id = $2 and role = 'assistant'", [b.messageId, e.id])).rows[0];
@@ -276,9 +277,34 @@ function mountAcademy(ctx) {
     ttsDaily.set(key, used + 1);
     if (ttsDaily.size > 5000) ttsDaily.clear();
     try {
-      const audio = await claude.speak(parts.join('\n'));
+      const audio = await claude.speak(parts.join('\n'), { voice: voiceFor(teacherOf(course, st)) });
       res.set('content-type', 'audio/wav').set('cache-control', 'private, no-store').send(audio);
     } catch (err) { ttsDaily.set(key, used); throw new HttpError(503, 'tts_unavailable'); }
+  }));
+
+  // The learner speaks: the recording is turned into text, then sent to the teacher like a typed message (which is what counts
+  // against the daily cap). Needs an active subscription, a small recording and a daily limit.
+  const sttDaily = new Map(); const STT_DAILY_MAX = 60;
+  const AUDIO_MIMES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/x-m4a'];
+  const audioParser = require('express').json({ limit: '3mb' });
+  app.post(`${P}/enrollments/:id/stt`, requireAuth, writeLimiter, audioParser, ah(async (req, res) => {
+    if (!claude || typeof claude.transcribe !== 'function' || !claude.configured) throw new HttpError(501, 'stt_unavailable');
+    const { e } = await loadEnrollment(req);
+    await requireAccess(e);
+    const b = req.body || {};
+    const mime = String(b.mime || '').split(';')[0].trim().toLowerCase();
+    if (!AUDIO_MIMES.includes(mime)) throw bad('audio_invalid');
+    const audio = Buffer.from(String(b.data || '').replace(/^data:[^,]*,/, ''), 'base64');
+    if (audio.length < 200 || audio.length > 2_000_000) throw bad('audio_invalid');
+    const key = `${req.user.id}|${new Date().toISOString().slice(0, 10)}`;
+    const used = sttDaily.get(key) || 0;
+    if (used >= STT_DAILY_MAX) throw new HttpError(429, 'daily_limit');
+    sttDaily.set(key, used + 1);
+    if (sttDaily.size > 5000) sttDaily.clear();
+    try {
+      const text = (await claude.transcribe({ audio, mime })).slice(0, 1500);
+      res.json({ text });
+    } catch (err) { sttDaily.set(key, used); throw new HttpError(503, 'stt_unavailable'); }
   }));
 
   // ---------------------------------------------------------------- Tutor chat

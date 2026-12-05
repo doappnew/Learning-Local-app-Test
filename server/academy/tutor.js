@@ -142,19 +142,22 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = []
     return Buffer.concat([h, pcm]);
   };
   let ttsWorking = null;
-  const speakWith = async (m, text) => {
-    // Newer TTS models use voiceConfig.voice; the older preview models use prebuiltVoiceConfig.voiceName.
-    const voiceConfig = /preview/.test(m) ? { prebuiltVoiceConfig: { voiceName: 'Kore' } } : { voice: 'Kore' };
+  const STYLE = 'a calm, warm, patient teacher speaking slowly and clearly to one student, face to face';
+  const speakWith = async (m, text, voice) => {
+    // Newer TTS models use voiceConfig.voice and a style field; the older preview models use prebuiltVoiceConfig.voiceName and a spoken instruction.
+    const preview = /preview/.test(m);
+    const voiceConfig = preview ? { prebuiltVoiceConfig: { voiceName: voice } } : { voice };
+    const part = preview ? { text: `Say this as ${STYLE}:\n${text}` } : { text, speech_metadata: { style: STYLE } };
     const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig } } }),
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [part] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig } } }),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) { const e = new Error('tts_unavailable'); e.status = res.status; throw e; }
     const data = await res.json();
-    const part = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0];
-    const b64 = part && part.inlineData && part.inlineData.data;
+    const first = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0];
+    const b64 = first && first.inlineData && first.inlineData.data;
     if (!b64) { const e = new Error('tts_unavailable'); e.status = 502; throw e; }
     const buf = Buffer.from(b64, 'base64');
     return buf.slice(0, 4).toString() === 'RIFF' ? buf : wav(buf);
@@ -162,13 +165,35 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = []
   return {
     configured: !!apiKey,
     model,
-    async speak(text) {
+    async speak(text, { voice = 'Kore' } = {}) {
       if (!apiKey) { const e = new Error('ai_not_configured'); e.status = 503; throw e; }
       const models = ttsModels.length ? ttsModels : ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview'];
       const order = ttsWorking ? [ttsWorking, ...models.filter((m) => m !== ttsWorking)] : models;
       let lastErr;
       for (const m of order) {
-        try { const b = await speakWith(m, text); ttsWorking = m; return b; } catch (e) { lastErr = e; if (e.status !== 404 && e.status !== 400) throw e; }
+        try { const b = await speakWith(m, text, voice); ttsWorking = m; return b; } catch (e) { lastErr = e; if (e.status !== 404 && e.status !== 400) throw e; }
+      }
+      throw lastErr;
+    },
+    // Speech to text: the learner's recorded question. Returns plain text in the language that was spoken.
+    async transcribe({ audio, mime }) {
+      if (!apiKey) { const e = new Error('ai_not_configured'); e.status = 503; throw e; }
+      const order = working ? [working, ...chain.filter((m) => m !== working)] : chain;
+      let lastErr;
+      for (const m of order) {
+        try {
+          const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Transcribe this short voice message exactly as spoken, in the language that is spoken. Output only the transcription, nothing else. If there is no intelligible speech, output nothing.' }, { inlineData: { mimeType: mime, data: Buffer.from(audio).toString('base64') } }] }], generationConfig: { maxOutputTokens: 500 } }),
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+          if (!res.ok) { const e = new Error('stt_unavailable'); e.status = res.status; throw e; }
+          const data = await res.json();
+          const ps = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+          working = m;
+          return ps.map((p) => p.text || '').join(' ').replace(/\s+/g, ' ').trim();
+        } catch (e) { lastErr = e; if (e.status !== 404) throw e; }
       }
       throw lastErr;
     },
