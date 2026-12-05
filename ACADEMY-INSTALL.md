@@ -118,3 +118,12 @@ Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. i
 - Bright blue-to-turquoise banner (.ac-hero, .ac-room-head), module tile grid (data-action ac-jump), domain banners with colour per field, level tags coloured.
 - public/img/modules: technology.jpg, trades.jpg, kids-school.jpg, other.jpg added (supplied pictures); the four old .svg files are removed. PHOTO set covers all 11 domains.
 - No server, database, payment or authentication change.
+
+## v17 — Faster tutor answers
+- tutor.js: each Gemini call times out after 25 s (was 60 s) and then moves to the next model, as it does on 404/429/5xx; Gemini 3 models use thinkingLevel low (retried without it on a 400); total wait capped near 50 s. Same rule for transcription.
+
+## v18 — Glass look
+- Top band (name + user) is bright blue glass and shows on the HOME page only (body.on-home set in app.js route()); other pages are full screen.
+- Bottom bar hides while scrolling down and returns on scroll up (body.hide-tabs).
+- Home slideshow: cinematic drift, light sweep, glass dots with progress fill; bright hero body.
+- No server/database/payment/auth change.

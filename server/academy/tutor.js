@@ -113,19 +113,19 @@ function createClaudeClient({ apiKey, model, fetchImpl = fetch, timeoutMs = 60_0
 }
 
 // Google Gemini client (same interface as the Claude client). Key via x-goog-api-key header, never in the URL.
-function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = [], fetchImpl = fetch, timeoutMs = 60_000 }) {
+function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = [], fetchImpl = fetch, timeoutMs = 60_000, callMs = 25_000 }) {
   const chain = [model, ...fallbackModels.filter((m) => m && m !== model)];
   let working = null; // remembers the first model that answered, so a 404 costs one extra call only once
-  const call = async (m, { system, messages, maxTokens }) => {
+  const call = async (m, { system, messages, maxTokens }, quick = true) => {
     const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: messages.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })),
-        generationConfig: { maxOutputTokens: maxTokens },
+        generationConfig: { maxOutputTokens: maxTokens, ...(quick && /^gemini-3/.test(m) ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(Math.min(timeoutMs, callMs)),
     });
     if (!res.ok) { const e = new Error('ai_unavailable'); e.status = res.status; throw e; }
     const data = await res.json();
@@ -200,11 +200,17 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = []
     async complete({ system, messages, maxTokens = 900 }) {
       if (!apiKey) { const e = new Error('ai_not_configured'); e.status = 503; throw e; }
       const order = working ? [working, ...chain.filter((m) => m !== working)] : chain;
-      let lastErr;
+      let lastErr; const t0 = Date.now();
       for (const m of order) {
-        try { const text = await call(m, { system, messages, maxTokens }); working = m; return text; } catch (e) {
+        if (lastErr && Date.now() - t0 > 50_000) break; // keep the learner's wait bounded
+        try {
+          let text;
+          try { text = await call(m, { system, messages, maxTokens }); } catch (e) { if (e.status === 400 && /^gemini-3/.test(m)) text = await call(m, { system, messages, maxTokens }, false); else throw e; }
+          working = m; return text;
+        } catch (e) {
           lastErr = e;
-          if (e.status !== 404) throw e; // only "model not found / not available to this key" moves on to the next model
+          // A missing model, a quota error, a server error or a slow answer (no status) moves on to the next model.
+          if (e.status && ![404, 429, 500, 502, 503, 504].includes(e.status)) throw e;
         }
       }
       throw lastErr;

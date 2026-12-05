@@ -442,6 +442,8 @@
       if (m) { tab = tb; fn(m); break; }
     }
     document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+    document.body.classList.toggle('on-home', /^#\/?$/.test(h)); // the name/user band shows on the home page only
+    document.body.classList.remove('hide-tabs');
     window.scrollTo(0, 0);
   }
 
@@ -487,6 +489,20 @@
   }
 
   window.addEventListener('hashchange', route);
+  // The bottom bar slides away while reading (scrolling down) and comes back as soon as the learner scrolls up.
+  (function tabsOnScroll() {
+    let last = window.scrollY; let tick = false;
+    window.addEventListener('scroll', () => {
+      if (tick) return; tick = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY; const d = y - last;
+        const bottom = window.innerHeight + y >= document.documentElement.scrollHeight - 4;
+        if (y < 60 || d < -6 || bottom) document.body.classList.remove('hide-tabs');
+        else if (d > 8) document.body.classList.add('hide-tabs');
+        if (Math.abs(d) > 6) last = y; tick = false;
+      });
+    }, { passive: true });
+  })();
   document.documentElement.lang = state.lang;
   applyStaticI18n(); renderAuth(); initPi();
   api('/config').then((c) => {
