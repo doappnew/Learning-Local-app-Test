@@ -52,7 +52,7 @@ All values are entered **by you in Render** (never in the code). `.env.example` 
 | `GEMINI_API_KEY` | for the Academy | Google AI Studio key for the AI tutor. Set this one **or** `ANTHROPIC_API_KEY`. |
 | `ANTHROPIC_API_KEY` | for the Academy | Anthropic Console key for the AI tutor (used when no Gemini key is set). |
 | `AI_PROVIDER` | no | `gemini` or `claude`. Default: `gemini` when `GEMINI_API_KEY` is set. |
-| `AI_MODEL` | no | Model name. Default: `gemini-2.5-flash` or `claude-sonnet-5-5`. |
+| `AI_MODEL` | no | Model name. Default: `gemini-3.5-flash` (falls back to `gemini-3.1-flash-lite`, then `gemini-2.5-flash`, on 404) or `claude-sonnet-5-5`. |
 | `NODE_VERSION` | recommended | `22` on Render. |
 
 ## Run locally

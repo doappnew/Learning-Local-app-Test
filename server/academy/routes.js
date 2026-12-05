@@ -240,7 +240,7 @@ function mountAcademy(ctx) {
         plan: { style: PLAN_BY_ID[sub.plan_id] ? PLAN_BY_ID[sub.plan_id].style : '', daily_cap: sub.daily_cap },
         pace: paceOf(e, sub, course, mastered),
       });
-      const reply = await claude.complete({ system, messages: hist, maxTokens: 1000 });
+      const reply = await claude.complete({ system, messages: hist, maxTokens: 1600 });
       const saved = (await q('insert into ai_messages (enrollment_id, unit_index, role, content) values ($1,$2,$3,$4) returning id, created_at', [e.id, unit.index, 'assistant', reply])).rows[0];
       await q('update ai_enrollments set last_unit = $2 where id = $1', [e.id, unit.index]);
       await q("insert into ai_unit_progress (enrollment_id, unit_index) values ($1,$2) on conflict do nothing", [e.id, unit.index]);

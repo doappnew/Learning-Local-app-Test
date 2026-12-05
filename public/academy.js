@@ -30,6 +30,7 @@
       paid_sub: 'Payment received. Your course starts now!', enroll_first: 'Fill in your level and age first.',
       mine_title: 'My courses', mine_empty: 'You have no course yet. Choose one to start.', all_modules: 'All modules', n_courses: 'courses', back_modules: '← All modules',
       search_ph: 'Search a course…', no_match: 'No course matches your search.', all_fields: 'All fields of study', see_course: 'See the course',
+      listen: 'Listen', stop_audio: 'Stop', no_audio: 'Audio is not available on this phone for this language. Install the language voice in your phone settings (text-to-speech).',
       loading_err: 'Could not load this page.', retry: 'Retry', mastered: 'mastered', unit: 'Unit', home_card_t: 'Learning Local Academy',
       home_card_d: '31 courses. Subscribe once, learn daily with an AI teacher.', explore: 'Explore', preview_note: 'You can read the outline for free. Studying with the teacher needs a subscription.',
       err_ai_unavailable: 'The tutor is unavailable right now. You were not charged. Please try again.',
@@ -63,6 +64,7 @@
       paid_sub: 'Paiement reçu. Votre cours commence maintenant !', enroll_first: 'Renseignez d\'abord votre niveau et votre âge.',
       mine_title: 'Mes cours', mine_empty: 'Vous n\'avez pas encore de cours. Choisissez-en un pour commencer.', all_modules: 'Tous les modules', n_courses: 'cours', back_modules: '← Tous les modules',
       search_ph: 'Chercher une filière…', no_match: 'Aucun cours ne correspond à votre recherche.', all_fields: 'Toutes les filières', see_course: 'Voir le cours',
+      listen: 'Écouter', stop_audio: 'Arrêter', no_audio: 'L\'audio n\'est pas disponible sur ce téléphone pour cette langue. Installez la voix de cette langue dans les réglages du téléphone (synthèse vocale).',
       loading_err: 'Impossible de charger cette page.', retry: 'Réessayer', mastered: 'maîtrisées', unit: 'Unité', home_card_t: 'Académie Learning Local',
       home_card_d: '31 cours. Abonnez-vous une fois, apprenez chaque jour avec un enseignant IA.', explore: 'Découvrir', preview_note: 'Le programme se lit gratuitement. Étudier avec l\'enseignant demande un abonnement.',
       err_ai_unavailable: 'Le tuteur est indisponible pour le moment. Vous n\'avez pas été débité. Réessayez.',
@@ -79,7 +81,7 @@
     'Arts & Music': 'arts-music', 'Trades & Skills': 'trades', 'Exam Prep': 'exam-prep', 'Kids & School': 'kids-school',
     'Health & Wellness': 'health', 'Teaching & Mentoring': 'teaching', 'Other': 'other',
   };
-  const PHOTO = new Set(['languages', 'math-science', 'arts-music', 'exam-prep', 'health', 'teaching']); // supplied pictures; the others are drawn artwork
+  const PHOTO = new Set(['languages', 'math-science', 'business', 'arts-music', 'exam-prep', 'health', 'teaching']); // supplied pictures; the others are drawn artwork
   const domImg = (d) => { const k = DOMAIN_IMG[d] || 'other'; return `/img/modules/${k}.${PHOTO.has(k) ? 'jpg' : 'svg'}`; };
   const DOMAIN_FR = {
     'Languages': 'Langues', 'Math & Science': 'Maths et sciences', 'Technology & Coding': 'Technologie et programmation',
@@ -102,9 +104,42 @@
   let studying = null; // study session state
 
   // Safe, minimal formatting of tutor replies: escape first, then allow bold, code, lists and paragraphs.
+  // Tutor drawings: the SVG is rebuilt element by element from a whitelist (no scripts, links, images, styles or events).
+  const SVG_TAGS = new Set(['svg', 'g', 'line', 'rect', 'circle', 'ellipse', 'polyline', 'polygon', 'path', 'text', 'tspan']);
+  const SVG_ATTRS = new Set(['viewBox', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'd', 'points', 'fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity', 'transform', 'font-size', 'font-weight', 'text-anchor', 'dx', 'dy']);
+  function safeSvg(src) {
+    try {
+      const doc = new DOMParser().parseFromString(String(src).slice(0, 12000), 'image/svg+xml');
+      const root = doc.documentElement;
+      if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.getElementsByTagName('parsererror').length) return '';
+      let count = 0;
+      const clean = (n) => {
+        if (n.nodeType === 3) return document.createTextNode(n.nodeValue.slice(0, 200));
+        if (n.nodeType !== 1) return null;
+        const name = n.localName.toLowerCase();
+        if (!SVG_TAGS.has(name) || ++count > 300) return null;
+        const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+        for (const at of Array.from(n.attributes)) {
+          const k = at.name; const v = at.value;
+          if (!SVG_ATTRS.has(k) || /url\(|javascript:|data:|<|&#/i.test(v) || v.length > 2000) continue;
+          el.setAttribute(k, v);
+        }
+        for (const c of Array.from(n.childNodes)) { const cc = clean(c); if (cc) el.appendChild(cc); }
+        return el;
+      };
+      const out = clean(root);
+      if (!out) return '';
+      out.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      if (!out.getAttribute('viewBox')) out.setAttribute('viewBox', '0 0 400 300');
+      out.removeAttribute('width'); out.removeAttribute('height');
+      out.setAttribute('role', 'img');
+      return `<div class="ac-draw">${new XMLSerializer().serializeToString(out)}</div>`;
+    } catch (e) { return ''; }
+  }
   function renderText(text) {
     const blocks = String(text).split(/```/);
     return blocks.map((b, i) => {
+      if (i % 2 === 1 && /^svg\s/i.test(b)) { const s = safeSvg(b.replace(/^svg\s*/i, '')); if (s) return s; }
       if (i % 2 === 1) return `<pre>${esc(b.replace(/^[a-z]*\n/i, '').trimEnd())}</pre>`;
       const lines = esc(b).split('\n');
       let out = ''; let list = null;
@@ -364,7 +399,38 @@
 
   const bubble = (m) => (m.role === 'user'
     ? `<div class="ac-bubble me">${esc(m.content).replace(/\n/g, '<br>')}</div>`
-    : `<div class="ac-bubble ai">${renderText(m.content)}<button class="ac-report" data-action="ac-report" data-mid="${esc(m.id)}">⚑ ${esc(tr('report'))}</button></div>`);
+    : `<div class="ac-bubble ai">${renderText(m.content)}<div class="ac-bubble-tools"><button class="ac-speak" data-action="ac-speak" data-mid="${esc(m.id)}">🔊 ${esc(tr('listen'))}</button><button class="ac-report" data-action="ac-report" data-mid="${esc(m.id)}">⚑ ${esc(tr('report'))}</button></div></div>`);
+
+  // ---------------------------------------------------------------- Audio (device text-to-speech, no server cost)
+  const plainText = (t) => String(t).replace(/```[\s\S]*?```/g, ' ').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+  function speechParts(msg, course, uiLang) {
+    const text = String(msg.content);
+    if (course.speech) {
+      const bold = [...text.matchAll(/\*\*(.+?)\*\*/g)].map((m) => plainText(m[1])).filter((x) => /\p{L}/u.test(x));
+      if (bold.length) return bold.map((x) => ({ text: x, lang: course.speech }));
+    }
+    return [{ text: plainText(text), lang: uiLang === 'fr' ? 'fr-FR' : 'en-US' }];
+  }
+  function pickVoice(lang) {
+    const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+    const base = lang.split('-')[0].toLowerCase();
+    return vs.find((v) => v.lang && v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase()) || vs.find((v) => v.lang && v.lang.toLowerCase().startsWith(base)) || null;
+  }
+  function speakMessage(mid) {
+    const s = studying; if (!s) return;
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { C.toast(tr('no_audio'), true); return; }
+    if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+    const msg = s.messages.find((m) => String(m.id) === String(mid)); if (!msg) return;
+    const parts = speechParts(msg, s.course, C.state.lang).filter((x) => x.text);
+    let missing = false;
+    parts.forEach((x) => {
+      const u = new SpeechSynthesisUtterance(x.text.slice(0, 600));
+      u.lang = x.lang; u.rate = s.course.speech ? 0.85 : 1;
+      const v = pickVoice(x.lang); if (v) u.voice = v; else if (s.course.speech) missing = true;
+      speechSynthesis.speak(u);
+    });
+    if (missing) C.toast(tr('no_audio'), true);
+  }
 
   async function send(textOverride) {
     const s = studying; if (!s || s.busy) return;
@@ -453,6 +519,7 @@
       if (Number(el.dataset.unit) === studying.unit) { renderStudy(); return; }
       location.hash = `#/academy/study/${id}?unit=${el.dataset.unit}`;
     };
+    a['ac-speak'] = (el) => speakMessage(el.dataset.mid);
     a['ac-report'] = (el) => reportMessage(el.dataset.mid);
     a['ac-report-send'] = (el) => sendReport(el.dataset.mid);
     startPolling();

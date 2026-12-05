@@ -328,3 +328,9 @@ a.card.ac-course { display: flex; gap: 12px; align-items: flex-start; }
 /* module pictures are shown whole (16:9), never cropped */
 .module-card > a img, .module-head img { aspect-ratio: 16 / 9; object-fit: contain; background: #e8eef0; }
 .ac-thumb { width: 96px; height: 54px; object-fit: contain; background: #e8eef0; }
+
+.ac-bubble-tools { display: flex; gap: 14px; margin-top: 6px; }
+.ac-speak { background: none; border: 0; padding: 4px 0; font: inherit; font-weight: 700; font-size: .85rem; color: var(--brand); cursor: pointer; }
+
+.ac-draw { background: #fff; border: 1px solid var(--line, #dfe3ea); border-radius: 12px; padding: 8px; margin: 8px 0; }
+.ac-draw svg { width: 100%; height: auto; display: block; }

@@ -432,9 +432,13 @@ function build() {
 
 const { list: COURSES, bySlug: COURSE_BY_ID } = build();
 
+// Language courses: the language the audio button should speak (BCP-47), used by the app's text-to-speech.
+const SPEECH = { 'english-a1': 'en-US', 'english-b1': 'en-US', 'french-a1': 'fr-FR', 'chinese-a1': 'zh-CN', 'spanish-a1': 'es-ES' };
+for (const c of COURSES) c.speech = SPEECH[c.id] || null;
+
 // Public shape (no tutor-only fields).
 function publicCourse(c, withUnits) {
-  const base = { id: c.id, domain: c.domain, level: c.level, title: c.title, summary: c.summary, unit_count: c.units.length };
+  const base = { id: c.id, domain: c.domain, level: c.level, title: c.title, summary: c.summary, unit_count: c.units.length, speech: c.speech || null };
   if (withUnits) base.units = c.units.map((u) => ({ index: u.index, title: u.title }));
   return base;
 }

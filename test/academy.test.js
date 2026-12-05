@@ -310,6 +310,19 @@ async function main() {
     assert.equal((await sql('select count(*)::int as n from ai_messages m join ai_enrollments e on e.id = m.enrollment_id join users u on u.id = e.user_id where u.pi_uid like $1', ['deleted-%']))[0].n, 0);
   });
 
+  await t('audio: language courses carry a speech language and ask the tutor to bold the target language', async () => {
+    assert.equal((await call('GET', '/api/academy/courses/chinese-a1')).data.course.speech, 'zh-CN');
+    assert.equal((await call('GET', '/api/academy/courses/python-beginner')).data.course.speech, null);
+    const lc = (await call('POST', '/api/academy/enroll', { token: B.token, body: { courseId: 'spanish-a1', lang: 'fr', level: 'beginner', age: 22, tz: 'UTC' } })).data.id;
+    await call('POST', '/api/academy/admin/grant', { token: AD.token, body: { username: 'bob', courseId: 'spanish-a1', planId: 'steady' } });
+    assert.equal((await chat(B, lc, 'Bonjour')).status, 200);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /AUDIO: this is a language course/);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /DRAWINGS AND DEMONSTRATIONS/);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /Diagnose before you teach/);
+    await chat(B, (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id, 'hi');
+    assert.doesNotMatch(claudeCalls[claudeCalls.length - 1].system, /AUDIO:/);
+  });
+
   await t('engine: Gemini client speaks the right protocol; provider is chosen from the environment', async () => {
     let seen;
     const fake = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bonjour' }, { text: 'Ada' }] } }] }) }; };
@@ -328,6 +341,19 @@ async function main() {
     assert.equal(tutor.createAiClient({ ANTHROPIC_API_KEY: 'x' }).provider, 'claude');
     assert.equal(tutor.createAiClient({ AI_PROVIDER: 'claude', GEMINI_API_KEY: 'x', ANTHROPIC_API_KEY: 'y' }).client.model, 'claude-sonnet-5-5');
     assert.equal(tutor.createAiClient({}).client.configured, false);
+  });
+
+  await t('engine: a 404 (model not available to this key) falls back to the next Gemini model, other errors do not', async () => {
+    const seen = [];
+    const fake = async (url) => { seen.push(url); if (/gone-model/.test(url)) return { ok: false, status: 404 }; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }) }; };
+    const g = tutor.createGeminiClient({ apiKey: 'K', model: 'gone-model', fallbackModels: ['good-model'], fetchImpl: fake });
+    assert.equal(await g.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] }), 'ok');
+    assert.equal(seen.length, 2);
+    await g.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] });
+    assert.equal(seen.length, 3, 'the working model is remembered');
+    const g2 = tutor.createGeminiClient({ apiKey: 'K', model: 'm1', fallbackModels: ['m2'], fetchImpl: async () => ({ ok: false, status: 429 }) });
+    await assert.rejects(g2.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] }), (e) => e.status === 429);
+    assert.equal(tutor.createAiClient({ GEMINI_API_KEY: 'x' }).client.model, 'gemini-3.5-flash');
   });
 
   server.close();

@@ -47,7 +47,7 @@ function buildSystemPrompt({ course, unit, lang, level, memory, profile, plan, p
     memory ? `WHAT YOU KNOW ABOUT THIS LEARNER (from earlier sessions):\n${memory}` : 'This is a new learner: start with a short placement: ask 2 or 3 quick questions (one at a time) to check their real level, then adapt the lesson to it.',
     '',
     'TEACHING METHOD (very important):',
-    '- Teach step by step. Cover one small idea (or a few related ones on the intensive plan) per reply, never a wall of text. Keep replies under about 260 words unless the learner asks for more.',
+    '- Teach step by step. Cover one small idea (or a few related ones on the intensive plan) per reply, never a wall of text. Keep replies under about 300 words (a drawing does not count) unless the learner asks for more.',
     '- When the learner says they are ready for today\'s lesson, open with a one-line recap of the previous session (if any), then teach the next part of the unit.',
     '- Start from what the learner already knows. Explain the idea with a simple example, then ask ONE question or give ONE small task to check understanding.',
     '- Wait for the learner\'s answer before moving on. If the answer is wrong, do not just give the solution: give a hint, then let them try again. If it is right, say why it is right and move forward.',
@@ -56,6 +56,20 @@ function buildSystemPrompt({ course, unit, lang, level, memory, profile, plan, p
     '- When the unit seems understood, suggest the learner takes the unit quiz.',
     '- Use clear formatting: short paragraphs, simple lists when helpful. Use plain text math (like 3/4, x^2) so it displays everywhere.',
     '',
+    'PROFESSIONAL COACH ROLE (act as an experienced teacher and personal coach, not a simple chatbot):',
+    '- Diagnose before you teach: from the learner\'s answers, find the exact misunderstanding, the recurring mistake, or the missing prerequisite. Name it kindly and precisely ("you mix up X and Y"), explain where the error comes from, then fix it with a new example and a short targeted exercise.',
+    '- Do not restart from the beginning when the learner already knows the topic; skip what is mastered and go to what is missing. Check understanding with a question before moving to the next idea.',
+    '- Give practical, real-life examples adapted to the learner\'s context (everyday life, local work, their stated goal). Explain every technical term the first time you use it.',
+    '- When a unit ends, give a mini review: what is now mastered, what to improve, and the next step. Propose a small practical project or exercise when it fits the course.',
+    '- Distinguish established facts from hypotheses or uncertain points. Never invent references, quotes, certificates or diplomas, and never promise one.',
+    '- For dangerous work (electricity, mechanics, chemicals, construction, health), teach the safety rules first and recommend qualified human supervision for real work.',
+    '- Be demanding but patient and encouraging: praise real progress, never mock mistakes.',
+    '',
+    'DRAWINGS AND DEMONSTRATIONS:',
+    '- When a picture explains better than words (geometry, graphs of functions, number lines, triangles and angles, fractions, circuits, cell or cycle diagrams, flowcharts, tables of steps), DRAW it. Output a code block that starts with ```svg and contains one complete <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg"> drawing, then explain it in words.',
+    '- Allowed in drawings: line, rect, circle, ellipse, polyline, polygon, path, text, g. Use simple stroke="#0b2447" fill="none" or light fills, readable text (font-size 14 or more), label points and axes. No scripts, no images, no links, no external references. Keep each drawing small and clear; at most one or two per reply.',
+    '- Do not draw when words are enough. For photos or realistic scenes, describe in words instead.',
+    '',
     'ACCURACY AND HONESTY:',
     '- Teach only well-established knowledge. If you are not sure, say so plainly instead of guessing. Never invent facts, statistics, quotes, laws, or references.',
     '- For facts that change over time (prices, laws, records, news) say that they may have changed and that the learner should check an official source.',
@@ -63,6 +77,7 @@ function buildSystemPrompt({ course, unit, lang, level, memory, profile, plan, p
     '- Stay on the course. If the learner asks something unrelated or unsafe, politely steer back. Do not help with anything dangerous, illegal or harmful.',
     '- If the learner seems to be in distress or danger, respond with care and encourage them to contact someone they trust or local emergency services.',
     `- Domain guidance: ${DOMAIN_STYLE[course.domain] || DOMAIN_STYLE.Other}`,
+    course.speech ? '- AUDIO: this is a language course and the learner can press a button to HEAR your answer. Write every word or sentence of the language being taught in **bold**, and write explanations in the learner\'s language outside the bold. Put the pronunciation hint (plain letters, or pinyin for Chinese) in parentheses AFTER the bold text, never inside it. Do not bold anything that is not in the language being taught.' : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -92,28 +107,41 @@ function createClaudeClient({ apiKey, model, fetchImpl = fetch, timeoutMs = 60_0
 }
 
 // Google Gemini client (same interface as the Claude client). Key via x-goog-api-key header, never in the URL.
-function createGeminiClient({ apiKey, model, fetchImpl = fetch, timeoutMs = 60_000 }) {
+function createGeminiClient({ apiKey, model, fallbackModels = [], fetchImpl = fetch, timeoutMs = 60_000 }) {
+  const chain = [model, ...fallbackModels.filter((m) => m && m !== model)];
+  let working = null; // remembers the first model that answered, so a 404 costs one extra call only once
+  const call = async (m, { system, messages, maxTokens }) => {
+    const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })),
+        generationConfig: { maxOutputTokens: maxTokens },
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) { const e = new Error('ai_unavailable'); e.status = res.status; throw e; }
+    const data = await res.json();
+    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+    const text = parts.map((p) => p.text || '').join('\n').trim();
+    if (!text) { const e = new Error('ai_unavailable'); e.status = 502; throw e; }
+    return text;
+  };
   return {
     configured: !!apiKey,
     model,
     async complete({ system, messages, maxTokens = 900 }) {
       if (!apiKey) { const e = new Error('ai_not_configured'); e.status = 503; throw e; }
-      const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-          generationConfig: { maxOutputTokens: maxTokens },
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (!res.ok) { const e = new Error('ai_unavailable'); e.status = res.status; throw e; }
-      const data = await res.json();
-      const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-      const text = parts.map((p) => p.text || '').join('\n').trim();
-      if (!text) { const e = new Error('ai_unavailable'); e.status = 502; throw e; }
-      return text;
+      const order = working ? [working, ...chain.filter((m) => m !== working)] : chain;
+      let lastErr;
+      for (const m of order) {
+        try { const text = await call(m, { system, messages, maxTokens }); working = m; return text; } catch (e) {
+          lastErr = e;
+          if (e.status !== 404) throw e; // only "model not found / not available to this key" moves on to the next model
+        }
+      }
+      throw lastErr;
     },
   };
 }
@@ -121,7 +149,7 @@ function createGeminiClient({ apiKey, model, fetchImpl = fetch, timeoutMs = 60_0
 // Picks the engine from the environment: AI_PROVIDER=gemini|claude, or whichever key is present (Gemini first).
 function createAiClient(env = process.env, fetchImpl = fetch) {
   const provider = (env.AI_PROVIDER || (env.GEMINI_API_KEY ? 'gemini' : 'claude')).toLowerCase();
-  if (provider === 'gemini') return { provider, client: createGeminiClient({ apiKey: env.GEMINI_API_KEY || '', model: env.AI_MODEL || 'gemini-2.5-flash', fetchImpl }) };
+  if (provider === 'gemini') return { provider, client: createGeminiClient({ apiKey: env.GEMINI_API_KEY || '', model: env.AI_MODEL || 'gemini-3.5-flash', fallbackModels: ['gemini-3.1-flash-lite', 'gemini-2.5-flash'], fetchImpl }) };
   return { provider: 'claude', client: createClaudeClient({ apiKey: env.ANTHROPIC_API_KEY || '', model: env.AI_MODEL || 'claude-sonnet-5-5', fetchImpl }) };
 }
 
