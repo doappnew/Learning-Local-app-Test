@@ -315,6 +315,42 @@
       <div class="meta">${statusTags(b)}</div></a>`;
   }
 
+  // ---------- Home hero: endless random slideshow ----------
+  const HERO_IMAGES = ['/img/hero-1.jpg', '/img/hero-2.jpg', '/img/hero-3.jpg', '/img/hero-4.jpg', '/img/hero-5.jpg'];
+  // Focus point per image (the first one keeps the app logo in view on narrow phone screens).
+  const HERO_POS = ['82% 40%', '55% 30%', '50% 30%', '50% 35%', '50% 30%'];
+  let heroTimer = null;
+  function startHero() {
+    if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
+    const root = document.getElementById('hero');
+    if (!root) return;
+    const slides = [...root.querySelectorAll('.slide')];
+    const dots = [...root.querySelectorAll('.hero-dots i')];
+    slides.forEach((s, n) => { s.style.backgroundImage = `url(${HERO_IMAGES[n]})`; s.style.backgroundPosition = HERO_POS[n] || 'center'; });
+    const shuffle = (arr) => { for (let n = arr.length - 1; n > 0; n--) { const r = Math.floor(Math.random() * (n + 1)); [arr[n], arr[r]] = [arr[r], arr[n]]; } return arr; };
+    let queue = [];
+    let current = -1;
+    const show = (n) => {
+      slides.forEach((s, x) => {
+        s.classList.toggle('on', x === n);
+        if (x === n) {
+          s.style.setProperty('--dx', (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random() * 1.5) + '%');
+          s.style.setProperty('--dy', (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random()) + '%');
+          s.style.setProperty('--kb', (13 + Math.random() * 4).toFixed(1) + 's');
+        }
+      });
+      dots.forEach((d, x) => d.classList.toggle('on', x === n));
+      current = n;
+    };
+    const next = () => {
+      if (!document.getElementById('hero')) { clearInterval(heroTimer); heroTimer = null; return; }
+      if (!queue.length) { queue = shuffle(slides.map((_, n) => n).filter((n) => n !== current)); }
+      show(queue.shift());
+    };
+    show(0); // the first image is always the teacher with the app logo
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) heroTimer = setInterval(next, 6500);
+  }
+
   // ---------------------------------------------------------------- pages
   async function pageHome() {
     const my = state.rid;
@@ -323,9 +359,13 @@
       const [ls, rq] = await Promise.all([api('/lessons?sort=newest'), api('/requests')]);
       if (my !== state.rid) return;
       view().innerHTML = `
-        <section class="hero">
-          <h1>${esc(t('hero_title'))}</h1><p>${esc(t('hero_text'))}</p>
-          <div class="row"><a class="btn warm" href="#/browse">${esc(t('browse_lessons'))}</a><a class="btn alt" href="#/teach">${esc(t('start_teaching'))}</a></div>
+        <section class="hero" id="hero">
+          <div class="hero-slides">${HERO_IMAGES.map(() => '<div class="slide"></div>').join('')}</div>
+          <div class="hero-dots">${HERO_IMAGES.map(() => '<i></i>').join('')}</div>
+          <div class="hero-body">
+            <h1>${esc(t('hero_title'))}</h1><p>${esc(t('hero_text'))}</p>
+            <div class="row"><a class="btn warm" href="#/browse">${esc(t('browse_lessons'))}</a><a class="btn alt" href="#/teach">${esc(t('start_teaching'))}</a></div>
+          </div>
         </section>
         <div class="section-head"><h2>${esc(t('why_title'))}</h2></div>
         <div class="why">${[['📍', 'why1'], ['π', 'why2'], ['🎓', 'why3'], ['🔒', 'why4']].map(([ic, k]) => `<div class="card"><div class="ic">${ic}</div><b>${esc(t(k + '_t'))}</b><p class="muted">${esc(t(k + '_d'))}</p></div>`).join('')}</div>
@@ -339,6 +379,7 @@
         <div class="card steps">
           ${[['1', 'how1_t', 'how1_d'], ['2', 'how2_t', 'how2_d'], ['3', 'how3_t', 'how3_d']].map(([n, a, b]) => `<div class="step"><div class="n">${n}</div><div><b>${esc(t(a))}</b><br><span class="muted">${esc(t(b))}</span></div></div>`).join('')}
         </div>`;
+      startHero();
     } catch { if (my === state.rid) failed(); }
   }
 
