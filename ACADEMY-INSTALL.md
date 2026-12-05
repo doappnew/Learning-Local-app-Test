@@ -133,3 +133,8 @@ Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. i
 - server/academy/pdf.js, server/fonts (DejaVu Sans, Bold, Mono), routes GET /enrollments/:id/lesson and /lesson.pdf (subscription required, owner only).
 - Lesson tab shows everything the teacher said in the unit + PDF download; animated chapter band above the tabs.
 - Known limit: Chinese/Arabic/other non-Latin characters appear as ? in the PDF (font has Latin, Greek, Cyrillic).
+
+## v20 — Three daily periods + classroom board
+- DB: db/migration-v9-slots.sql (adds ai_enrollments.sched_slots jsonb; also in db/academy.sql). Apply it BEFORE deploying this version on each database.
+- routes.js: POST /schedule accepts { slots: {morning, afternoon, evening}, tz } (minutes of the day; morning <12:00, afternoon 12:00-17:59, evening >=18:00); each period stays open 2 h; first lesson message inside a period takes the day and cancels the other reminders; days with no lesson in any period are counted as lost (attendance in GET enrollment and chat); reminder 10 min before each period.
+- academy.js/styles.css: 3-period form (prominent card until set), status (done / next period / lost day, lost days), classroom board look for the stage.

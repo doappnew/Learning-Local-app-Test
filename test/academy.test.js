@@ -254,6 +254,44 @@ async function main() {
     assert.equal((await sql('select next_due_at from ai_enrollments where id = $1', [enrollId]))[0].next_due_at, null);
   });
 
+  await t('three periods: one lesson a day, reminders before each period, lost days counted', async () => {
+    const url = `/api/academy/enrollments/${enrollId}/schedule`;
+    const bad = (slots) => call('POST', url, { token: A.token, body: { slots, tz: 'UTC' } });
+    assert.equal((await bad({ morning: 13 * 60 })).status, 400, 'morning must be before noon');
+    assert.equal((await bad({ evening: 9 * 60 })).status, 400, 'evening must be after 18:00');
+    assert.equal((await bad({})).status, 400);
+    assert.equal((await call('POST', url, { token: A.token, body: { slots: { morning: 480 }, tz: 'UTC' } })).status, 200);
+    const ok = await bad({ morning: 8 * 60, afternoon: 14 * 60, evening: 20 * 60 });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    const due = new Date(ok.data.next_due_at); const mins = due.getUTCHours() * 60 + due.getUTCMinutes();
+    assert.ok([470, 830, 1190].includes(mins), 'reminder is 10 minutes before a chosen period: ' + mins);
+    const row = (await sql('select sched_slots, sched_minutes from ai_enrollments where id = $1', [enrollId]))[0];
+    assert.deepEqual(row.sched_slots, { morning: 480, afternoon: 840, evening: 1200 }); assert.equal(row.sched_minutes, 480);
+    const d = (await call('GET', `/api/academy/enrollments/${enrollId}?unit=0`, { token: A.token })).data;
+    assert.equal(d.attendance.windows.length, 3); assert.ok(['hit', 'pending', 'lost'].includes(d.attendance.today.status));
+    // history: the subscription began 3 days ago; yesterday the learner came at 08:30 (inside the morning period), the day before never came
+    await sql("update ai_subscriptions set starts_at = now() - interval '3 days' where enrollment_id = $1", [enrollId]);
+    const y = new Date(); y.setUTCDate(y.getUTCDate() - 1); y.setUTCHours(8, 30, 0, 0);
+    await sql("insert into ai_messages (enrollment_id, unit_index, role, content, created_at) values ($1,0,'user','hello',$2)", [enrollId, y]);
+    const a = (await call('GET', `/api/academy/enrollments/${enrollId}?unit=0`, { token: A.token })).data.attendance;
+    assert.equal(a.lost_days, 1); assert.equal(a.hit_days >= 1, true);
+    // a lesson outside every period does not count
+    const o = new Date(); o.setUTCDate(o.getUTCDate() - 2); o.setUTCHours(11, 55, 0, 0);
+    await sql("insert into ai_messages (enrollment_id, unit_index, role, content, created_at) values ($1,0,'user','late',$2)", [enrollId, o]);
+    assert.equal((await call('GET', `/api/academy/enrollments/${enrollId}?unit=0`, { token: A.token })).data.attendance.lost_days, 1);
+    // reminders are skipped for the rest of the day once the learner has had the lesson
+    await sql("insert into ai_messages (enrollment_id, unit_index, role, content) values ($1,0,'user','now')", [enrollId]);
+    await sql("update ai_enrollments set sched_slots = $2, next_due_at = now() - interval '1 minute' where id = $1", [enrollId, JSON.stringify({ morning: 0, afternoon: 720, evening: 1080 })]);
+    const before = (await sql('select count(*)::int as n from ai_notifications'))[0].n;
+    await app.academyTick();
+    const hitToday = (await call('GET', `/api/academy/enrollments/${enrollId}?unit=0`, { token: A.token })).data.attendance.today.status;
+    const after = (await sql('select count(*)::int as n from ai_notifications'))[0].n;
+    assert.equal(hitToday === 'hit' ? after : after - 1, before, 'no reminder once today\'s lesson is done');
+    assert.equal((await call('POST', url, { token: A.token, body: { slots: null } })).status, 200);
+    assert.equal((await sql('select sched_slots, next_due_at from ai_enrollments where id = $1', [enrollId]))[0].sched_slots, null);
+  });
+
+
   await t('expiry: after the period ends, no tutor; renewing continues after the current end', async () => {
     const sub = (await sql("select id, ends_at from ai_subscriptions where enrollment_id = $1 and status = 'paid'", [enrollId]))[0];
     const r1 = await subscribe(A, 'ann', enrollId, 'intensive');

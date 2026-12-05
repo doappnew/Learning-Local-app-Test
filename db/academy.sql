@@ -21,6 +21,7 @@ alter table ai_enrollments add column if not exists goal text not null default '
 alter table ai_enrollments add column if not exists tz text not null default 'UTC';
 alter table ai_enrollments add column if not exists sched_minutes int;
 alter table ai_enrollments add column if not exists next_due_at timestamptz;
+alter table ai_enrollments add column if not exists sched_slots jsonb;
 
 create table if not exists ai_subscriptions (
   id             uuid primary key default gen_random_uuid(),

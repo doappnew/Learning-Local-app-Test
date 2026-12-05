@@ -98,15 +98,54 @@ function mountAcademy(ctx) {
     return new Date(after + DAY_MS);
   }
 
+  // ---- three daily lesson periods: one lesson per day, in the morning OR the afternoon OR the evening
+  const PERIODS = { morning: [0, 719], afternoon: [720, 1079], evening: [1080, 1439] };
+  const WINDOW_MIN = 120; // a period starts at the hour the learner chose and stays open this long (never past its own period)
+  const REMIND_BEFORE_MIN = 10;
+  const slotWindows = (e) => {
+    const sl = e.sched_slots; if (!sl || typeof sl !== 'object') return [];
+    return Object.keys(PERIODS).filter((k) => Number.isInteger(sl[k])).map((k) => ({ key: k, start: sl[k], end: Math.min(sl[k] + WINDOW_MIN, PERIODS[k][1] + 1) }));
+  };
+  const localMinutes = (ms, tz) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    return (+p.hour) * 60 + (+p.minute);
+  };
+  const dayStr = (ms, tz) => { const p = localParts(ms, tz); return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
+  // Which days did the learner come in one of the chosen periods? The first lesson message of a day inside a period "takes" it and cancels the others.
+  async function attendanceOf(e, sub) {
+    const windows = slotWindows(e); if (!windows.length) return null;
+    const startMs = new Date(sub.starts_at).getTime();
+    const rows = (await q("select created_at from ai_messages where enrollment_id = $1 and role = 'user' and created_at >= $2 order by id asc limit 5000", [e.id, new Date(startMs)])).rows;
+    const hits = new Map();
+    for (const r of rows) {
+      const ms = new Date(r.created_at).getTime(); const day = dayStr(ms, e.tz);
+      if (hits.has(day)) continue;
+      const lm = localMinutes(ms, e.tz); const w = windows.find((x) => lm >= x.start && lm < x.end);
+      if (w) hits.set(day, { slot: w.key, at: new Date(ms).toISOString() });
+    }
+    const now = nowMs(); const today = dayStr(now, e.tz); const lm = localMinutes(now, e.tz);
+    let lost = 0;
+    for (let t = startMs + DAY_MS; dayStr(t, e.tz) < today && t < now; t += DAY_MS) if (!hits.has(dayStr(t, e.tz))) lost += 1;
+    const hit = hits.get(today);
+    const status = hit ? 'hit' : windows.some((w) => lm < w.end) ? 'pending' : 'lost';
+    return { windows, today: { status, slot: hit ? hit.slot : null, at: hit ? hit.at : null, next: hit ? null : (windows.find((w) => lm < w.end) || null) }, lost_days: Math.min(lost, sub.days), hit_days: hits.size };
+  }
+  // next reminder: the soonest "start minus 10 min" among the periods
+  const nextReminder = (after, tz, windows) => windows.map((w) => nextDue(after, tz, (w.start - REMIND_BEFORE_MIN + 1440) % 1440)).sort((a, b) => a - b)[0] || null;
+
   // Creates "lesson time" notifications for every due schedule. Safe to call often and from several instances.
   async function tick() {
-    const due = (await q("select id, user_id, tz, sched_minutes, next_due_at from ai_enrollments where sched_minutes is not null and next_due_at is not null and next_due_at <= now() limit 200")).rows;
+    const due = (await q("select id, user_id, tz, sched_minutes, sched_slots, next_due_at from ai_enrollments where sched_minutes is not null and next_due_at is not null and next_due_at <= now() limit 200")).rows;
     for (const e of due) {
       const sub = await activeSub(e.id, new Date());
-      const upcoming = nextDue(nowMs(), e.tz, e.sched_minutes);
+      const windows = slotWindows(e);
+      const upcoming = windows.length ? nextReminder(nowMs(), e.tz, windows) : nextDue(nowMs(), e.tz, e.sched_minutes);
       const claimed = await q('update ai_enrollments set next_due_at = $3 where id = $1 and next_due_at = $2', [e.id, e.next_due_at, upcoming]);
       if (!claimed.rowCount) continue;
-      if (sub) await q("insert into ai_notifications (user_id, enrollment_id, kind, due_at) values ($1,$2,'lesson_time',$3) on conflict do nothing", [e.user_id, e.id, e.next_due_at]);
+      if (!sub) continue;
+      // once the learner has had today's lesson in one period, the reminders of the other periods are cancelled
+      if (windows.length) { const a = await attendanceOf(e, sub); if (a && a.today.status === 'hit') continue; }
+      await q("insert into ai_notifications (user_id, enrollment_id, kind, due_at) values ($1,$2,'lesson_time',$3) on conflict do nothing", [e.user_id, e.id, e.next_due_at]);
     }
     return due.length;
   }
@@ -191,7 +230,8 @@ function mountAcademy(ctx) {
        order by id desc limit 60`, [e.id, unit.index]);
     const st0 = await loadSettings();
     res.json({
-      enrollment: { id: e.id, lang: e.lang, level: e.level, age: e.age, goal: e.goal, tz: e.tz, sched_minutes: e.sched_minutes, next_due_at: e.next_due_at },
+      enrollment: { id: e.id, lang: e.lang, level: e.level, age: e.age, goal: e.goal, tz: e.tz, sched_minutes: e.sched_minutes, sched_slots: e.sched_slots || null, next_due_at: e.next_due_at },
+      attendance: sub ? await attendanceOf(e, sub) : null,
       course: pub(course, true, st0), unit: unit.index, recommended_unit: recommended,
       progress: prog, messages: msgs.rows.reverse(), costs: COST, pass_percent: PASS_PERCENT, plans: planList(st0),
       subscription: subView(sub, sub ? await usedToday(e) : 0),
@@ -205,13 +245,27 @@ function mountAcademy(ctx) {
     await requireAccess(e);
     const b = req.body || {};
     const tz = validTz(b.tz) ? b.tz : e.tz;
-    if (b.minutes === null) {
-      await q('update ai_enrollments set sched_minutes = null, next_due_at = null, tz = $2 where id = $1', [e.id, tz]);
+    if (b.minutes === null || b.slots === null) {
+      await q('update ai_enrollments set sched_minutes = null, sched_slots = null, next_due_at = null, tz = $2 where id = $1', [e.id, tz]);
       return res.json({ ok: true, next_due_at: null });
+    }
+    if (b.slots && typeof b.slots === 'object') {
+      const slots = {};
+      for (const k of Object.keys(PERIODS)) {
+        if (b.slots[k] == null) continue;
+        const v = num(b.slots[k], { min: PERIODS[k][0], max: PERIODS[k][1], field: `slots.${k}`, integer: true });
+        slots[k] = v;
+      }
+      if (!Object.keys(slots).length) throw new HttpError(400, 'invalid_input');
+      const windows = slotWindows({ sched_slots: slots });
+      const due = nextReminder(nowMs(), tz, windows);
+      const first = Math.min(...windows.map((w) => w.start));
+      await q('update ai_enrollments set sched_slots = $2, sched_minutes = $3, tz = $4, next_due_at = $5 where id = $1', [e.id, JSON.stringify(slots), first, tz, due]);
+      return res.json({ ok: true, next_due_at: due.toISOString(), slots });
     }
     const minutes = num(b.minutes, { min: 0, max: 1439, field: 'minutes', integer: true });
     const due = nextDue(nowMs(), tz, minutes);
-    await q('update ai_enrollments set sched_minutes = $2, tz = $3, next_due_at = $4 where id = $1', [e.id, minutes, tz, due]);
+    await q('update ai_enrollments set sched_minutes = $2, sched_slots = null, tz = $3, next_due_at = $4 where id = $1', [e.id, minutes, tz, due]);
     res.json({ ok: true, next_due_at: due.toISOString() });
   }));
 
@@ -352,6 +406,7 @@ function mountAcademy(ctx) {
         plan: { style: (DEFAULT_PLANS.find((p) => p.id === sub.plan_id) || {}).style || '', daily_cap: sub.daily_cap },
         owner: ownerExtra(course, st1), teacher: teacherOf(course, st1),
         pace: paceOf(e, sub, course, mastered),
+        attendance: await attendanceOf(e, sub),
       });
       const reply = await claude.complete({ system, messages: hist, maxTokens: 1600 });
       const saved = (await q('insert into ai_messages (enrollment_id, unit_index, role, content) values ($1,$2,$3,$4) returning id, created_at', [e.id, unit.index, 'assistant', reply])).rows[0];

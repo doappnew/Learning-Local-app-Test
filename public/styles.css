@@ -484,3 +484,26 @@ body.legal-page .top { display: flex; }
 .ac-said-part + .ac-said-part { border-top: 1px dashed #bfd9f5; margin-top: 12px; padding-top: 12px; }
 .ac-pdf { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .ac-pdf .btn { background: #0b6fd6; }
+/* v20 — the classroom board */
+.ac-stage { background: linear-gradient(135deg, #c99455 0%, #94602c 55%, #b9823f 100%); padding: 12px 12px 8px; border-radius: 22px; color: #fff; box-shadow: 0 14px 30px rgba(60,30,0,.3), inset 0 2px 0 rgba(255,255,255,.35); }
+.ac-board { background: radial-gradient(120% 90% at 20% 0%, #1f6f66 0%, #0f4a47 55%, #0b3a3a 100%); border-radius: 12px; padding: 14px 14px 16px; box-shadow: inset 0 0 0 2px rgba(0,0,0,.25), inset 0 8px 24px rgba(0,0,0,.35); position: relative; overflow: hidden; }
+.ac-board::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 34px); }
+.ac-board .ac-stage-top { position: relative; margin-bottom: 8px; } .ac-board .ac-avatar { background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.5); }
+.ac-board-title { position: relative; font-family: "Segoe Print", "Comic Sans MS", "Chalkboard SE", cursive, sans-serif; color: #ffe27a; font-size: 1.25rem; letter-spacing: .01em; padding: 4px 0 8px; margin-bottom: 8px; border-bottom: 2px dashed rgba(255,255,255,.35); text-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.ac-board .ac-captions { position: relative; background: transparent; padding: 4px 2px; min-height: 150px; max-height: 42vh; font-family: "Segoe Print", "Comic Sans MS", "Chalkboard SE", cursive, sans-serif; font-size: 1.18rem; line-height: 1.7; color: #f7fbf8; text-shadow: 0 1px 0 rgba(0,0,0,.3); }
+.ac-captions .now { color: #ffe27a; font-weight: 400; background: linear-gradient(transparent 62%, rgba(255,226,122,.22) 62%); }
+.ac-captions .past { opacity: .62; }
+.ac-board .ac-stage-msg { position: relative; font-size: 1.05rem; line-height: 1.6; }
+.ac-tray { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 2px 2px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(#a56e32, #7d4d20); box-shadow: inset 0 2px 4px rgba(0,0,0,.3); }
+.ac-chalk { width: 34px; height: 9px; border-radius: 5px; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.35); flex: none; transform: rotate(-4deg); }
+.ac-tray .btn { background: #fff; color: #0b3a3a; font-weight: 800; } .ac-tray .chip { background: rgba(255,255,255,.2); color: #fff; border: 1px solid rgba(255,255,255,.4); }
+.ac-tray .chip.on { background: #ffe27a; color: #4a2c00; }
+/* three periods */
+.ac-sched3 h4 { margin: 0 0 4px; } .ac-pers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.ac-per { display: grid; gap: 4px; padding: 8px; border-radius: 12px; font-weight: 700; font-size: .85rem; } .ac-per input { width: 100%; font: inherit; padding: 6px 4px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); background: #fff; }
+.per-morning { background: #fff3d6; } .per-afternoon { background: #dff3ff; } .per-evening { background: #e3e9ff; }
+.ac-sched-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ac-att { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; font-weight: 700; } .ac-att.ok { background: #dcfce7; color: #166534; } .ac-att.wait { background: #fff3d6; color: #8a5200; } .ac-att.lost { background: #fee2e2; color: #991b1b; }
+.ac-sched-card { border: 2px solid #0b6fd6; background: #f3f9ff; }
+.ac-pers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ac-per { min-width: 0; padding: 6px; font-size: .78rem; } .ac-per input { min-width: 0; padding: 6px 2px; font-size: .78rem; }
+.ac-rules summary { cursor: pointer; font-weight: 700; color: #0b6fd6; font-size: .9rem; }
