@@ -5,12 +5,14 @@ const tutor = require('./tutor');
 
 // Course subscriptions: ONE payment in Pi for the whole period. Prices are for the Testnet and easy to change here.
 // The same course is spread over the period: the shorter the plan, the denser and the dearer per day.
-const PLANS = [
+const DEFAULT_PLANS = [
   { id: 'intensive', style: 'intensive', days: 14, price_pi: 2, daily_cap: 150 },
   { id: 'steady', style: 'steady', days: 30, price_pi: 3, daily_cap: 100 },
   { id: 'relaxed', style: 'relaxed', days: 90, price_pi: 6, daily_cap: 50 },
 ];
-const PLAN_BY_ID = Object.fromEntries(PLANS.map((p) => [p.id, p]));
+const PLANS = DEFAULT_PLANS; // exported for tests: the defaults; live values come from academy_settings (see getPlans)
+const IMAGE_KEYS = ['languages', 'math-science', 'technology', 'business', 'arts-music', 'trades', 'exam-prep', 'kids-school', 'health', 'teaching', 'other'];
+const IMAGE_MAX = 1_500_000; // bytes, after the browser has resized the picture
 const LEVELS = ['beginner', 'intermediate', 'advanced'];
 const COST = { chat: 1, quiz: 2 }; // counted against the daily message cap
 const PASS_PERCENT = 70;
@@ -25,6 +27,25 @@ function mountAcademy(ctx) {
   const pending = new Set();
   const matJobs = new Map(); // in-flight material generation (dedupe) // background jobs (memory refresh), awaited in tests
   const P = '/api/academy';
+
+  // ---------------------------------------------------------------- Owner settings (prices, tutor instructions, teacher names)
+  let settingsCache = null; let settingsAt = 0;
+  const loadSettings = async () => {
+    if (settingsCache && Date.now() - settingsAt < 10_000) return settingsCache;
+    const out = {};
+    try { for (const row of (await q('select key, value from academy_settings')).rows) out[row.key] = row.value; } catch { /* table missing: defaults */ }
+    settingsCache = out; settingsAt = Date.now();
+    return out;
+  };
+  const dropSettingsCache = () => { settingsCache = null; };
+  const planList = (st) => DEFAULT_PLANS.map((d) => { const o = (st.plans && st.plans[d.id]) || {}; return { ...d, price_pi: o.price_pi != null ? o.price_pi : d.price_pi, days: o.days != null ? o.days : d.days, daily_cap: o.daily_cap != null ? o.daily_cap : d.daily_cap }; });
+  const getPlans = async () => planList(await loadSettings());
+  const teacherOf = (course, st) => ((st.teachers && st.teachers[course.domain]) || course.teacher || 'Florent');
+  const pub = (course, withUnits, st) => ({ ...publicCourse(course, withUnits), teacher: teacherOf(course, st) });
+  const ownerExtra = (course, st) => {
+    const ai = st.ai || {};
+    return [ai.global, ai.domains && ai.domains[course.domain]].map((x) => String(x || '').trim()).filter(Boolean).join('\n');
+  };
   const requireAdmin = (req, _res, next) => (isAdmin(req.user) ? next() : next(new HttpError(403, 'forbidden')));
   const needAi = (_req, _res, next) => (claude && claude.configured ? next() : next(new HttpError(503, 'ai_not_configured')));
 
@@ -91,18 +112,23 @@ function mountAcademy(ctx) {
   }
 
   // ---------------------------------------------------------------- Public catalog
-  app.get(`${P}/catalog`, (_req, res) => {
+  app.get(`${P}/catalog`, ah(async (_req, res) => {
+    const st = await loadSettings();
+    let images = {};
+    try { for (const row of (await q('select domain_key, extract(epoch from updated_at)::bigint as v from academy_images')).rows) images[row.domain_key] = Number(row.v); } catch { images = {}; }
     res.json({
-      domains: DOMAINS.map((d) => ({ domain: d, courses: COURSES.filter((c) => c.domain === d).map((c) => publicCourse(c, false)) })),
-      plans: PLANS, costs: COST, pass_percent: PASS_PERCENT, ai_ready: !!(claude && claude.configured),
+      domains: DOMAINS.map((d) => ({ domain: d, courses: COURSES.filter((c) => c.domain === d).map((c) => pub(c, false, st)) })),
+      images,
+      plans: planList(st), costs: COST, pass_percent: PASS_PERCENT, ai_ready: !!(claude && claude.configured),
     });
-  });
+  }));
 
-  app.get(`${P}/courses/:id`, (req, res) => {
+  app.get(`${P}/courses/:id`, ah(async (req, res) => {
     const c = COURSE_BY_ID[req.params.id];
     if (!c) throw new HttpError(404, 'not_found');
-    res.json({ course: publicCourse(c, true), plans: PLANS });
-  });
+    const st = await loadSettings();
+    res.json({ course: pub(c, true, st), plans: planList(st) });
+  }));
 
   const validTz = (tz) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return typeof tz === 'string' && tz.length <= 64; } catch { return false; } };
   const subView = (sub, used) => (sub ? { id: sub.id, plan_id: sub.plan_id, days: sub.days, daily_cap: sub.daily_cap, starts_at: sub.starts_at, ends_at: sub.ends_at, used_today: used } : null);
@@ -163,10 +189,11 @@ function mountAcademy(ctx) {
     const msgs = await q(
       `select id, role, content, created_at from ai_messages where enrollment_id = $1 and unit_index = $2
        order by id desc limit 60`, [e.id, unit.index]);
+    const st0 = await loadSettings();
     res.json({
       enrollment: { id: e.id, lang: e.lang, level: e.level, age: e.age, goal: e.goal, tz: e.tz, sched_minutes: e.sched_minutes, next_due_at: e.next_due_at },
-      course: publicCourse(course, true), unit: unit.index, recommended_unit: recommended,
-      progress: prog, messages: msgs.rows.reverse(), costs: COST, pass_percent: PASS_PERCENT, plans: PLANS,
+      course: pub(course, true, st0), unit: unit.index, recommended_unit: recommended,
+      progress: prog, messages: msgs.rows.reverse(), costs: COST, pass_percent: PASS_PERCENT, plans: planList(st0),
       subscription: subView(sub, sub ? await usedToday(e) : 0),
       pace: sub ? paceOf(e, sub, course, done.length) : null,
     });
@@ -234,10 +261,12 @@ function mountAcademy(ctx) {
       const mem = (await q('select summary from ai_memory where enrollment_id = $1', [e.id])).rows[0];
       const mastered = await masteredCount(e.id);
       const material = await getMaterial(course, unit, e.lang, e.level).catch(() => null); // lessons still work without it
+      const st1 = await loadSettings();
       const system = tutor.buildSystemPrompt({
         course, unit, lang: e.lang, memory: mem && mem.summary, material,
         profile: { level: e.level, age: e.age, goal: e.goal },
-        plan: { style: PLAN_BY_ID[sub.plan_id] ? PLAN_BY_ID[sub.plan_id].style : '', daily_cap: sub.daily_cap },
+        plan: { style: (DEFAULT_PLANS.find((p) => p.id === sub.plan_id) || {}).style || '', daily_cap: sub.daily_cap },
+        owner: ownerExtra(course, st1), teacher: teacherOf(course, st1),
         pace: paceOf(e, sub, course, mastered),
       });
       const reply = await claude.complete({ system, messages: hist, maxTokens: 1600 });
@@ -334,7 +363,7 @@ function mountAcademy(ctx) {
   // ---------------------------------------------------------------- Subscribing with Pi (one payment for the whole period)
   app.post(`${P}/enrollments/:id/subscribe`, requireAuth, writeLimiter, ah(async (req, res) => {
     const { e } = await loadEnrollment(req);
-    const plan = PLAN_BY_ID[req.body && req.body.planId];
+    const plan = (await getPlans()).find((p) => p.id === (req.body && req.body.planId));
     if (!plan) throw bad('plan_invalid');
     const r = await q('insert into ai_subscriptions (enrollment_id, user_id, plan_id, price_pi, days, daily_cap) values ($1,$2,$3,$4,$5,$6) returning id',
       [e.id, req.user.id, plan.id, plan.price_pi, plan.days, plan.daily_cap]);
@@ -417,7 +446,7 @@ function mountAcademy(ctx) {
   // ---------------------------------------------------------------- Admin: grant a subscription (testing, support)
   app.post(`${P}/admin/grant`, requireAuth, requireAdmin, writeLimiter, ah(async (req, res) => {
     const username = str(req.body && req.body.username, { min: 1, max: 60, field: 'username' });
-    const plan = PLAN_BY_ID[req.body && req.body.planId];
+    const plan = (await getPlans()).find((p) => p.id === (req.body && req.body.planId));
     if (!plan) throw bad('plan_invalid');
     if (!req.body || !COURSE_BY_ID[req.body.courseId]) throw bad('course_invalid');
     const u = await q('select id from users where lower(username) = lower($1) and pi_uid not like $2', [username.replace(/^@/, ''), 'deleted-%']);
@@ -427,6 +456,83 @@ function mountAcademy(ctx) {
     await q("insert into ai_subscriptions (enrollment_id, user_id, plan_id, price_pi, days, daily_cap, status, paid_at, starts_at, ends_at) values ($1,$2,$3,$4,$5,$6,'paid',now(),$7,$8)",
       [en.rows[0].id, u.rows[0].id, plan.id, plan.price_pi, plan.days, plan.daily_cap, now, ends]);
     res.json({ ok: true, enrollment_id: en.rows[0].id });
+  }));
+
+
+  // ---------------------------------------------------------------- Owner space: prices, instructions to the tutor, teacher names, module pictures
+  const NAME_RE = /^[\p{L}][\p{L}' .-]{0,29}$/u;
+  app.get(`${P}/admin/settings`, requireAuth, requireAdmin, ah(async (_req, res) => {
+    const st = await loadSettings();
+    const imgs = {};
+    try { for (const row of (await q('select domain_key from academy_images')).rows) imgs[row.domain_key] = true; } catch { /* none */ }
+    res.json({
+      plans: planList(st), defaults: DEFAULT_PLANS,
+      ai: { global: (st.ai && st.ai.global) || '', domains: (st.ai && st.ai.domains) || {} },
+      teachers: Object.fromEntries(DOMAINS.map((d) => [d, teacherOf({ domain: d, teacher: (COURSES.find((c) => c.domain === d) || {}).teacher }, st)])),
+      domains: DOMAINS, image_keys: IMAGE_KEYS, custom_images: imgs,
+    });
+  }));
+
+  const saveSetting = (key, value) => q('insert into academy_settings (key, value, updated_at) values ($1, $2::jsonb, now()) on conflict (key) do update set value = excluded.value, updated_at = now()', [key, JSON.stringify(value)]);
+
+  app.put(`${P}/admin/settings`, requireAuth, requireAdmin, writeLimiter, ah(async (req, res) => {
+    const b = req.body || {};
+    if (b.plans) {
+      const out = {};
+      for (const d of DEFAULT_PLANS) {
+        const p = b.plans[d.id]; if (!p) continue;
+        const price = Number(p.price_pi); const days = Number(p.days); const cap = Number(p.daily_cap);
+        if (!(price >= 0.1 && price <= 10000) || !Number.isInteger(days) || days < 1 || days > 365 || !Number.isInteger(cap) || cap < 5 || cap > 5000) throw bad('plan_invalid');
+        out[d.id] = { price_pi: Math.round(price * 1e6) / 1e6, days, daily_cap: cap };
+      }
+      await saveSetting('plans', out);
+    }
+    if (b.ai) {
+      const clean = (s) => String(s || '').replace(/\u0000/g, '').trim().slice(0, 1500);
+      const domains = {};
+      for (const d of DOMAINS) { const t = clean(b.ai.domains && b.ai.domains[d]); if (t) domains[d] = t; }
+      await saveSetting('ai', { global: clean(b.ai.global), domains });
+    }
+    if (b.teachers) {
+      const t = {};
+      for (const d of DOMAINS) { const n = String((b.teachers && b.teachers[d]) || '').trim(); if (!n) continue; if (!NAME_RE.test(n)) throw bad('teacher_invalid'); t[d] = n; }
+      await saveSetting('teachers', t);
+    }
+    dropSettingsCache();
+    res.json({ ok: true });
+  }));
+
+  // Module pictures: the browser resizes to a small JPEG first; we check the real bytes and store them in the database.
+  const imageParser = require('express').json({ limit: '2800kb' });
+  app.put(`${P}/admin/images/:key`, requireAuth, requireAdmin, writeLimiter, imageParser, ah(async (req, res) => {
+    const key = req.params.key; if (!IMAGE_KEYS.includes(key)) throw new HttpError(404, 'not_found');
+    const b64 = String((req.body && req.body.data) || '').replace(/^data:[^,]*,/, '');
+    const buf = Buffer.from(b64, 'base64');
+    if (!buf.length || buf.length > IMAGE_MAX) throw bad('image_invalid');
+    const jpeg = buf[0] === 0xff && buf[1] === 0xd8; const png = buf.slice(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    const webp = buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP';
+    if (!(jpeg || png || webp)) throw bad('image_invalid');
+    await q("insert into academy_images (domain_key, mime, data, updated_at) values ($1,$2,$3,now()) on conflict (domain_key) do update set mime = excluded.mime, data = excluded.data, updated_at = now()", [key, jpeg ? 'image/jpeg' : png ? 'image/png' : 'image/webp', buf]);
+    res.json({ ok: true });
+  }));
+  app.delete(`${P}/admin/images/:key`, requireAuth, requireAdmin, writeLimiter, ah(async (req, res) => {
+    if (!IMAGE_KEYS.includes(req.params.key)) throw new HttpError(404, 'not_found');
+    await q('delete from academy_images where domain_key = $1', [req.params.key]);
+    res.json({ ok: true });
+  }));
+  app.get(`${P}/domain-image/:key`, ah(async (req, res) => {
+    const row = IMAGE_KEYS.includes(req.params.key) ? (await q('select mime, data from academy_images where domain_key = $1', [req.params.key])).rows[0] : null;
+    if (!row) throw new HttpError(404, 'not_found');
+    res.set('content-type', row.mime).set('cache-control', 'public, max-age=3600').set('x-content-type-options', 'nosniff').send(Buffer.from(row.data));
+  }));
+
+  app.get(`${P}/admin/subscriptions`, requireAuth, requireAdmin, ah(async (_req, res) => {
+    const r = await q(
+      `select s.id, u.username, e.course_id, s.plan_id, s.price_pi, s.days, s.status, s.paid_at, s.ends_at
+       from ai_subscriptions s join users u on u.id = s.user_id join ai_enrollments e on e.id = s.enrollment_id
+       where s.status <> 'pending' order by s.id desc limit 100`);
+    const t = await q("select count(*) filter (where status = 'paid') as paid, coalesce(sum(price_pi) filter (where status = 'paid'), 0) as total_pi from ai_subscriptions");
+    res.json({ subscriptions: r.rows, paid: Number(t.rows[0].paid), total_pi: Number(t.rows[0].total_pi) });
   }));
 
   app.get(`${P}/admin/reports`, requireAuth, requireAdmin, ah(async (_req, res) => {

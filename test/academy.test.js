@@ -124,7 +124,7 @@ async function main() {
     assert.equal(r.data.used_today, 1); assert.equal(r.data.daily_cap, 100);
     firstReplyId = r.data.message.id;
     const c = claudeCalls[claudeCalls.length - 1];
-    for (const re of [/Python for beginners/, /current unit/, /Teach step by step/, /Do NOT include web links/, /You are an AI, not a human/, /STEADY plan/, /PACE: day 1 of 30/, /declared level: .*BEGINNER/, /Age: 30/, /MATERIAL: goals/, /short placement/]) assert.match(c.system, re);
+    for (const re of [/Python for beginners/, /current unit/, /Teach step by step/, /Do NOT include web links/, /You are Jean, a virtual teacher/, /virtual teacher \(an AI\), not a human/, /STEADY plan/, /PACE: day 1 of 30/, /declared level: .*BEGINNER/, /Age: 30/, /MATERIAL: goals/, /short placement/]) assert.match(c.system, re);
     assert.equal(c.messages[0].role, 'user');
     assert.equal((await sql('select count(*)::int as n from ai_unit_material'))[0].n, 1);
     const before = claudeCalls.length;
@@ -319,8 +319,54 @@ async function main() {
     assert.match(claudeCalls[claudeCalls.length - 1].system, /AUDIO: this is a language course/);
     assert.match(claudeCalls[claudeCalls.length - 1].system, /DRAWINGS AND DEMONSTRATIONS/);
     assert.match(claudeCalls[claudeCalls.length - 1].system, /Diagnose before you teach/);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /You are Afi, a virtual teacher/);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /virtual teacher \(an AI\), not a human/);
     await chat(B, (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id, 'hi');
     assert.doesNotMatch(claudeCalls[claudeCalls.length - 1].system, /AUDIO:/);
+  });
+
+  await t('owner space: prices, tutor instructions, teacher names and module pictures', async () => {
+    const put = (body) => call('PUT', '/api/academy/admin/settings', { token: AD.token, body });
+    assert.equal((await call('GET', '/api/academy/admin/settings', { token: B.token })).status, 403);
+    assert.equal((await put({ plans: {} })).status, 200);
+    assert.equal((await call('PUT', '/api/academy/admin/settings', { token: B.token, body: { plans: {} } })).status, 403);
+    // bad prices are refused
+    assert.equal((await put({ plans: { steady: { price_pi: -1, days: 30, daily_cap: 100 } } })).status, 400);
+    assert.equal((await put({ plans: { steady: { price_pi: 5, days: 0, daily_cap: 100 } } })).status, 400);
+    assert.equal((await put({ teachers: { Languages: '<script>' } })).status, 400);
+    // new price applies to the catalog and to NEW subscriptions only
+    const before = (await call('GET', '/api/academy/catalog')).data.plans.find((p) => p.id === 'steady');
+    assert.equal(before.price_pi, 3);
+    assert.equal((await put({ plans: { steady: { price_pi: 7.5, days: 30, daily_cap: 80 } }, teachers: { Languages: 'Ayélé' }, ai: { global: 'Always end with one encouraging sentence.', domains: { 'Math & Science': 'Show a small drawing when possible.' } } })).status, 200);
+    const cat = (await call('GET', '/api/academy/catalog')).data;
+    assert.equal(cat.plans.find((p) => p.id === 'steady').price_pi, 7.5);
+    assert.equal(cat.plans.find((p) => p.id === 'steady').daily_cap, 80);
+    assert.equal(cat.domains.find((d) => d.domain === 'Languages').courses[0].teacher, 'Ayélé');
+    const sub = (await call('POST', `/api/academy/enrollments/${(await call('POST', '/api/academy/enroll', { token: B.token, body: { courseId: 'french-a1', lang: 'fr', level: 'beginner', age: 30, tz: 'UTC' } })).data.id}/subscribe`, { token: B.token, body: { planId: 'steady' } }));
+    assert.equal(sub.status, 201); assert.equal(sub.data.subscription.price_pi, 7.5);
+    // owner instructions and teacher name reach the tutor prompt
+    await call('POST', '/api/academy/admin/grant', { token: AD.token, body: { username: 'bob', courseId: 'math-foundations', planId: 'steady' } });
+    const mid = (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id;
+    assert.equal((await chat(B, mid, 'hi')).status, 200);
+    const sys = claudeCalls[claudeCalls.length - 1].system;
+    assert.match(sys, /OWNER INSTRUCTIONS/); assert.match(sys, /Always end with one encouraging sentence/); assert.match(sys, /Show a small drawing/);
+    // pictures: only real images, only the owner, served publicly
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    assert.equal((await call('PUT', '/api/academy/admin/images/languages', { token: B.token, body: { data: png } })).status, 403);
+    assert.equal((await call('PUT', '/api/academy/admin/images/languages', { token: AD.token, body: { data: Buffer.from('<svg onload=alert(1)>').toString('base64') } })).status, 400);
+    assert.equal((await call('PUT', '/api/academy/admin/images/nope', { token: AD.token, body: { data: png } })).status, 404);
+    assert.equal((await call('PUT', '/api/academy/admin/images/languages', { token: AD.token, body: { data: png } })).status, 200);
+    const img = await fetch(base + '/api/academy/domain-image/languages');
+    assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png');
+    assert.ok((await call('GET', '/api/academy/catalog')).data.images.languages > 0);
+    assert.equal((await call('DELETE', '/api/academy/admin/images/languages', { token: AD.token })).status, 200);
+    assert.equal((await fetch(base + '/api/academy/domain-image/languages')).status, 404);
+    const subs = await call('GET', '/api/academy/admin/subscriptions', { token: AD.token });
+    assert.equal(subs.status, 200); assert.ok(subs.data.paid >= 1);
+    assert.equal((await call('GET', '/api/academy/admin/subscriptions', { token: B.token })).status, 403);
+    // restore defaults for the following groups
+    assert.equal((await put({ plans: { steady: { price_pi: 3, days: 30, daily_cap: 100 } }, teachers: {}, ai: { global: '', domains: {} } })).status, 200);
+    await sql("update ai_subscriptions set status = 'cancelled' where status = 'pending'");
   });
 
   await t('engine: Gemini client speaks the right protocol; provider is chosen from the environment', async () => {

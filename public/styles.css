@@ -334,3 +334,5 @@ a.card.ac-course { display: flex; gap: 12px; align-items: flex-start; }
 
 .ac-draw { background: #fff; border: 1px solid var(--line, #dfe3ea); border-radius: 12px; padding: 8px; margin: 8px 0; }
 .ac-draw svg { width: 100%; height: auto; display: block; }
+
+.ac-teacher { font-size: .9rem; color: var(--muted, #5b6b66); margin: 4px 0 8px; }

@@ -6,7 +6,7 @@
     en: {
       nav_home: 'Home', nav_browse: 'Browse', nav_teach: 'Teach', nav_learning: 'Learning', nav_me: 'Me',
       sign_in: 'Sign in with Pi', sign_in_short: 'Sign in', price_label: 'Price', sign_out: 'Sign out', signing_in: 'Signing in...',
-      open_in_pi: 'Open this app in Pi Browser to sign in and pay. You can still browse lessons here.',
+      open_in_pi: 'Open this app in Pi Browser to sign in and pay. You can still browse the courses here.',
       signin_failed: 'Sign-in did not work. Please try again in Pi Browser.',
       signin_needed: 'Please sign in with Pi first.',
       hero_title: 'Learn from people near you. Teach what you know.',
@@ -352,6 +352,7 @@
     let cat = null;
     try { cat = await api('/academy/catalog'); } catch { /* the page still shows without prices */ }
     if (my !== state.rid) return;
+    if (cat && window.LLAcademy && window.LLAcademy.setCatalog) window.LLAcademy.setCatalog(cat);
     const tt = (k) => (HOME[state.lang] && HOME[state.lang][k]) || HOME.en[k];
     const plans = (cat && cat.plans) || [];
     const domains = (cat && cat.domains) || [];
@@ -420,18 +421,9 @@
       <p><a href="/privacy.html">${esc(t('privacy'))}</a> · <a href="/terms.html">${esc(t('terms'))}</a></p></div>`;
   }
 
-  async function pageAdmin() {
-    const my = state.rid;
+  function pageAdmin() {
     if (!state.user || !state.user.admin) return needSignIn();
-    loading();
-    try {
-      const r = await api('/academy/admin/reports');
-      if (my !== state.rid) return;
-      view().innerHTML = `<h1>${esc(t('admin'))}</h1>
-        <div class="section-head"><h2>Reports (${r.reports.length})</h2></div>
-        ${r.reports.length ? r.reports.map((x) => `<div class="card"><div class="meta"><span>${esc(x.course_id)} · unit ${esc(x.unit_index + 1)}</span><span>${esc(fmtDate(x.created_at))}</span></div>
-          <p style="white-space:pre-wrap">${esc(x.note || '(no note)')}</p><p class="muted" style="white-space:pre-wrap">${esc(String(x.content).slice(0, 600))}</p></div>`).join('') : `<p class="muted">${esc(t('no_queue'))}</p>`}`;
-    } catch { if (my === state.rid) failed(); }
+    return window.LLAdmin ? window.LLAdmin.page() : failed();
   }
 
   // ---------------------------------------------------------------- router
@@ -477,6 +469,7 @@
     window.LLAcademy.init({ api, view, loading, failed, toast, state, initPi, isPiBrowser, actions, openModal, closeModal, refresh: () => route() });
     routes.push(...window.LLAcademy.routes());
   }
+  if (window.LLAdmin) window.LLAdmin.init({ api, view, loading, failed, toast, state, actions });
 
   document.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-action]');

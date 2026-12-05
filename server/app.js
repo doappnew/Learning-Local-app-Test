@@ -54,7 +54,8 @@ function createApp({ db, pi, config, claude }) {
     crossOriginOpenerPolicy: false,
     crossOriginResourcePolicy: false,
   }));
-  app.use(express.json({ limit: '128kb' }));
+  const jsonSmall = express.json({ limit: '128kb' });
+  app.use((req, res, next) => (req.method === 'PUT' && req.path.startsWith('/api/academy/admin/images/') ? next() : jsonSmall(req, res, next)));
 
   let academy = null; // set when the Academy routes are mounted (below)
   const q = (text, params) => db.query(text, params);

@@ -436,9 +436,17 @@ const { list: COURSES, bySlug: COURSE_BY_ID } = build();
 const SPEECH = { 'english-a1': 'en-US', 'english-b1': 'en-US', 'french-a1': 'fr-FR', 'chinese-a1': 'zh-CN', 'spanish-a1': 'es-ES' };
 for (const c of COURSES) c.speech = SPEECH[c.id] || null;
 
+// Virtual teacher persona per domain: a first name only. Always presented as a virtual teacher, never as a real person.
+const TEACHERS = {
+  'Languages': 'Afi', 'Math & Science': 'Joseph', 'Technology & Coding': 'Jean', 'Business & Finance': 'Koffi',
+  'Arts & Music': 'Sènami', 'Trades & Skills': 'Donatien', 'Exam Prep': 'Gildas', 'Kids & School': 'Rosine',
+  'Health & Wellness': 'Nadège', 'Teaching & Mentoring': 'Armand', 'Other': 'Florent',
+};
+for (const c of COURSES) c.teacher = TEACHERS[c.domain] || 'Florent';
+
 // Public shape (no tutor-only fields).
 function publicCourse(c, withUnits) {
-  const base = { id: c.id, domain: c.domain, level: c.level, title: c.title, summary: c.summary, unit_count: c.units.length, speech: c.speech || null };
+  const base = { id: c.id, domain: c.domain, level: c.level, title: c.title, summary: c.summary, unit_count: c.units.length, speech: c.speech || null, teacher: c.teacher };
   if (withUnits) base.units = c.units.map((u) => ({ index: u.index, title: u.title }));
   return base;
 }

@@ -31,6 +31,7 @@
       mine_title: 'My courses', mine_empty: 'You have no course yet. Choose one to start.', all_modules: 'All modules', n_courses: 'courses', back_modules: '← All modules',
       search_ph: 'Search a course…', no_match: 'No course matches your search.', all_fields: 'All fields of study', see_course: 'See the course',
       listen: 'Listen', stop_audio: 'Stop', no_audio: 'Audio is not available on this phone for this language. Install the language voice in your phone settings (text-to-speech).',
+      virtual_teacher: 'virtual teacher',
       loading_err: 'Could not load this page.', retry: 'Retry', mastered: 'mastered', unit: 'Unit', home_card_t: 'Learning Local Academy',
       home_card_d: '31 courses. Subscribe once, learn daily with an AI teacher.', explore: 'Explore', preview_note: 'You can read the outline for free. Studying with the teacher needs a subscription.',
       err_ai_unavailable: 'The tutor is unavailable right now. You were not charged. Please try again.',
@@ -65,6 +66,7 @@
       mine_title: 'Mes cours', mine_empty: 'Vous n\'avez pas encore de cours. Choisissez-en un pour commencer.', all_modules: 'Tous les modules', n_courses: 'cours', back_modules: '← Tous les modules',
       search_ph: 'Chercher une filière…', no_match: 'Aucun cours ne correspond à votre recherche.', all_fields: 'Toutes les filières', see_course: 'Voir le cours',
       listen: 'Écouter', stop_audio: 'Arrêter', no_audio: 'L\'audio n\'est pas disponible sur ce téléphone pour cette langue. Installez la voix de cette langue dans les réglages du téléphone (synthèse vocale).',
+      virtual_teacher: 'enseignant virtuel',
       loading_err: 'Impossible de charger cette page.', retry: 'Réessayer', mastered: 'maîtrisées', unit: 'Unité', home_card_t: 'Académie Learning Local',
       home_card_d: '31 cours. Abonnez-vous une fois, apprenez chaque jour avec un enseignant IA.', explore: 'Découvrir', preview_note: 'Le programme se lit gratuitement. Étudier avec l\'enseignant demande un abonnement.',
       err_ai_unavailable: 'Le tuteur est indisponible pour le moment. Vous n\'avez pas été débité. Réessayez.',
@@ -82,7 +84,11 @@
     'Health & Wellness': 'health', 'Teaching & Mentoring': 'teaching', 'Other': 'other',
   };
   const PHOTO = new Set(['languages', 'math-science', 'business', 'arts-music', 'exam-prep', 'health', 'teaching']); // supplied pictures; the others are drawn artwork
-  const domImg = (d) => { const k = DOMAIN_IMG[d] || 'other'; return `/img/modules/${k}.${PHOTO.has(k) ? 'jpg' : 'svg'}`; };
+  const domImg = (d) => {
+    const k = DOMAIN_IMG[d] || 'other';
+    const v = cache.catalog && cache.catalog.images && cache.catalog.images[k];
+    return v ? `/api/academy/domain-image/${k}?v=${v}` : `/img/modules/${k}.${PHOTO.has(k) ? 'jpg' : 'svg'}`;
+  };
   const DOMAIN_FR = {
     'Languages': 'Langues', 'Math & Science': 'Maths et sciences', 'Technology & Coding': 'Technologie et programmation',
     'Business & Finance': 'Commerce et finance', 'Arts & Music': 'Arts et musique', 'Trades & Skills': 'Métiers et savoir-faire',
@@ -333,7 +339,7 @@
     if (s.result) body = renderResult(s);
     else if (s.quiz) body = renderQuiz(s);
     else {
-      body = `<div class="ac-chat" id="ac-chat">
+      body = `<div class="ac-teacher">🎓 <strong>${esc(s.course.teacher || '')}</strong> · ${esc(tr('virtual_teacher'))}</div><div class="ac-chat" id="ac-chat">
         ${s.messages.length ? s.messages.map((m) => bubble(m)).join('') : `<div class="ac-empty"><p>${esc(lg(u.title))}</p><button class="btn" data-action="ac-begin"${locked ? ' disabled' : ''}>${esc(tr('today_lesson'))}</button></div>`}
         ${s.busy ? `<div class="ac-bubble ai typing"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('tutor_thinking'))}</div>` : ''}
       </div>
@@ -558,5 +564,5 @@
     return `<a class="card ac-promo" href="#/academy"><div class="ic">🎓</div><div><h3>${esc(tr('home_card_t'))}</h3><p class="muted">${esc(tr('home_card_d'))}</p></div><span class="btn small alt">${esc(tr('explore'))}</span></a>`;
   }
 
-  window.LLAcademy = { init, routes, homeCard, moduleCard, tr: (k) => (C ? tr(k) : k) };
+  window.LLAcademy = { init, routes, homeCard, moduleCard, resetCache: () => { cache = { catalog: null }; }, setCatalog: (cat) => { cache.catalog = cat; }, tr: (k) => (C ? tr(k) : k) };
 })();
