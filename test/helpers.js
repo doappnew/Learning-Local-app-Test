@@ -9,6 +9,7 @@ async function makeEnv({ admins = ['adonasgo'], users = {} } = {}) {
   const { btree_gist } = await import('@electric-sql/pglite/contrib/btree_gist');
   const pg = new PGlite({ extensions: { btree_gist } });
   await pg.exec(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
+  await pg.exec(fs.readFileSync(path.join(__dirname, '..', 'db', 'academy.sql'), 'utf8'));
   const db = {
     async query(text, params) {
       const r = await pg.query(text, params);
@@ -30,10 +31,30 @@ async function makeEnv({ admins = ['adonasgo'], users = {} } = {}) {
   const registerPayment = (id, uid, bookingId, amount) => {
     payments[id] = { identifier: id, user_uid: uid, amount, metadata: { bookingId }, status: { developer_approved: false, developer_completed: false, cancelled: false, user_cancelled: false }, transaction: null };
   };
+  // Fake Claude: records every call; a quiz request returns JSON, a memory request returns notes.
+  const claudeCalls = [];
+  const claudeState = { fail: false, badQuiz: false };
+  const claude = {
+    configured: true,
+    async complete({ system, messages, maxTokens }) {
+      claudeCalls.push({ system, messages, maxTokens });
+      if (claudeState.fail) { const e = new Error('ai_unavailable'); e.status = 529; throw e; }
+      if (/multiple-choice quizzes/.test(system)) {
+        if (claudeState.badQuiz) return 'sorry, no json';
+        return JSON.stringify({ questions: [0, 1, 2, 3, 4].map((i) => ({ q: `Question ${i + 1}?`, options: ['A', 'B', 'C', 'D'], answer: i % 4, explanation: `Because ${i}.` })) });
+      }
+      if (/dense, accurate lesson notes/.test(system)) return 'MATERIAL: goals, concepts, examples, exercises.';
+      if (/private notes about a learner/.test(system)) return 'Learner is a beginner, learns best with examples.';
+      return `Tutor reply ${claudeCalls.length}: here is one small idea. What do you think?`;
+    },
+  };
   // `config` is returned so a test can switch a setting (read on every request) and restore it.
   const config = { jwtSecret: 'test-secret-test-secret', admins, validationKey: 'KEY123', contactPiUsername: 'ADONASGO', rateScale: 1000, network: 'testnet', allowEarlyComplete: false };
-  const app = createApp({ db, pi, config });
-  return { pg, db, app, pi, payments, calls, registerPayment, config };
+  const app = createApp({ db, pi, claude, config });
+  const registerSubPayment = (id, uid, subscriptionId, amount) => {
+    payments[id] = { identifier: id, user_uid: uid, amount, metadata: { subscriptionId }, status: { developer_approved: false, developer_completed: false, cancelled: false, user_cancelled: false }, transaction: null };
+  };
+  return { pg, db, app, pi, payments, calls, registerPayment, registerSubPayment, claude, claudeCalls, claudeState, config };
 }
 
 module.exports = { makeEnv };

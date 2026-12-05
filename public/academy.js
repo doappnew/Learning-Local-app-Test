@@ -1,0 +1,442 @@
+'use strict';
+// Learning Local Academy: catalog, course subscriptions paid in Pi, daily lesson reminders, AI tutor chat, unit quizzes and progress.
+// Loaded before app.js; app.js calls LLAcademy.init(ctx) and merges LLAcademy.routes() into its router.
+(function () {
+  const S = {
+    en: {
+      title: 'Academy', sub: 'Subscribe to a course, pay once in Pi, and an AI teacher guides you every day until you finish.',
+      ai_note: 'Your tutor is an AI. It teaches slowly, checks your understanding and can make mistakes: use "Report" if something looks wrong.',
+      buying: 'Opening Pi…',
+      my_courses: 'My courses', units: 'units', level_beginner: 'Beginner', level_intermediate: 'Intermediate', level_advanced: 'Advanced',
+      start: 'Start learning', continue: 'Continue', syllabus: 'Course outline', back_academy: '← Academy',
+      type_here: 'Write your answer or question…', send: 'Send', tutor_thinking: 'Your tutor is thinking…',
+      begin_unit: 'Start this unit', begin_msg: 'Hello! I am ready to start this unit.',
+      quiz: 'Unit quiz', quiz_cost: 'costs', quiz_title: 'Unit quiz', submit_quiz: 'Check my answers', score: 'Your score', passed: 'Unit mastered. Well done!',
+      not_yet: 'Not yet. Review the unit with your tutor, then try again.', next_unit: 'Next unit', try_again: 'Back to the lesson',
+      report: 'Report', report_ask: 'What is wrong with this answer? (optional)', reported: 'Thank you. We will review this answer.',
+      sign_in_needed: 'Sign in with Pi to study with the tutor.', sign_in: 'Sign in',
+      course_done: 'Course completed. Congratulations!',
+      open_in_pi: 'Open this app in Pi Browser to pay.', paid_ok: 'Payment received.', pay_cancelled: 'Payment cancelled.', pay_error: 'The payment could not be completed.',
+      no_credits: 'Your subscription has ended or is not active. Choose a plan to continue.',
+      profile_t: 'About you', level_q: 'Your level in this subject', age_q: 'Your age', goal_q: 'Your goal (optional)', goal_ph: 'Example: get a job, pass an exam…',
+      choose_plan: 'Choose my plan', plans_t: 'Choose your plan', plans_sub: 'One payment, paid in full before you start. The same course is spread over the period you choose.',
+      plan_intensive: 'Intensive', plan_steady: 'Steady', plan_relaxed: 'Relaxed', weeks2: '2 weeks', month1: '1 month', months3: '3 months',
+      per_day: 'messages per day', pay_pi: 'Pay', one_payment: 'one payment', about_day: 'about', pi_day: 'per day',
+      sub_until: 'Subscribed until', days_left: 'days left', today_used: 'Messages today', pace_t: 'Your pace', pace_ahead: 'Ahead of schedule', pace_on_track: 'On track', pace_behind: 'A little behind', pace_done: 'Course completed',
+      day_of: 'Day', of: 'of', sched_t: 'Daily lesson time', sched_d: 'Pick the hour you are available. You get a reminder every day at that time.', sched_save: 'Save', sched_off: 'Turn off', sched_ok: 'Reminder saved.', sched_next: 'Next reminder',
+      today_lesson: 'Start today\'s lesson', today_msg: 'Hello! I am ready for today\'s lesson.', lesson_time: 'It is time for your lesson', open_lesson: 'Open', expired: 'Subscription ended', renew: 'Renew',
+      sub_active: 'Active', notif_off_note: 'Reminders appear when the app is open. Phone notifications are not guaranteed in Pi Browser.',
+      err_no_subscription: 'Your subscription is not active. Choose a plan.', err_daily_limit: 'You reached today\'s message limit for your plan. Come back tomorrow.', err_age_invalid: 'Please enter a valid age.',
+      paid_sub: 'Payment received. Your course starts now!', enroll_first: 'Fill in your level and age first.',
+      loading_err: 'Could not load this page.', retry: 'Retry', mastered: 'mastered', unit: 'Unit', home_card_t: 'Learning Local Academy',
+      home_card_d: '31 courses. Subscribe once, learn daily with an AI teacher.', explore: 'Explore', preview_note: 'You can read the outline for free. Studying with the teacher needs a subscription.',
+      err_ai_unavailable: 'The tutor is unavailable right now. You were not charged. Please try again.',
+      err_ai_not_configured: 'The AI tutor is not switched on yet.', err_generic: 'Something went wrong. Please try again.',
+      correct: 'Correct', wrong: 'Wrong', answer_was: 'Right answer',
+    },
+    fr: {
+      title: 'Académie', sub: 'Abonnez-vous à un cours, payez une seule fois en Pi, et un enseignant IA vous accompagne chaque jour jusqu\'à la fin.',
+      ai_note: 'Votre tuteur est une IA. Il enseigne lentement, vérifie votre compréhension et peut se tromper : utilisez « Signaler » si quelque chose semble faux.',
+      buying: 'Ouverture de Pi…',
+      my_courses: 'Mes cours', units: 'unités', level_beginner: 'Débutant', level_intermediate: 'Intermédiaire', level_advanced: 'Avancé',
+      start: 'Commencer', continue: 'Continuer', syllabus: 'Programme du cours', back_academy: '← Académie',
+      type_here: 'Écrivez votre réponse ou question…', send: 'Envoyer', tutor_thinking: 'Votre tuteur réfléchit…',
+      begin_unit: 'Commencer cette unité', begin_msg: 'Bonjour ! Je suis prêt à commencer cette unité.',
+      quiz: 'Quiz de l\'unité', quiz_cost: 'coûte', quiz_title: 'Quiz de l\'unité', submit_quiz: 'Vérifier mes réponses', score: 'Votre score', passed: 'Unité maîtrisée. Bravo !',
+      not_yet: 'Pas encore. Revoyez l\'unité avec votre tuteur, puis réessayez.', next_unit: 'Unité suivante', try_again: 'Retour à la leçon',
+      report: 'Signaler', report_ask: 'Qu\'est-ce qui est faux dans cette réponse ? (facultatif)', reported: 'Merci. Nous allons examiner cette réponse.',
+      sign_in_needed: 'Connectez-vous avec Pi pour étudier avec le tuteur.', sign_in: 'Se connecter',
+      course_done: 'Cours terminé. Félicitations !',
+      open_in_pi: 'Ouvrez cette application dans Pi Browser pour payer.', paid_ok: 'Paiement reçu.', pay_cancelled: 'Paiement annulé.', pay_error: 'Le paiement n\'a pas pu être terminé.',
+      no_credits: 'Votre abonnement est terminé ou inactif. Choisissez une formule pour continuer.',
+      profile_t: 'À propos de vous', level_q: 'Votre niveau dans cette matière', age_q: 'Votre âge', goal_q: 'Votre objectif (facultatif)', goal_ph: 'Exemple : trouver un emploi, réussir un examen…',
+      choose_plan: 'Choisir ma formule', plans_t: 'Choisissez votre formule', plans_sub: 'Un seul paiement, réglé en totalité avant de commencer. Le même cours est étalé sur la durée choisie.',
+      plan_intensive: 'Intensif', plan_steady: 'Régulier', plan_relaxed: 'Tranquille', weeks2: '2 semaines', month1: '1 mois', months3: '3 mois',
+      per_day: 'messages par jour', pay_pi: 'Payer', one_payment: 'un seul paiement', about_day: 'environ', pi_day: 'par jour',
+      sub_until: 'Abonné jusqu\'au', days_left: 'jours restants', today_used: 'Messages aujourd\'hui', pace_t: 'Votre rythme', pace_ahead: 'En avance', pace_on_track: 'Dans les temps', pace_behind: 'Un peu en retard', pace_done: 'Cours terminé',
+      day_of: 'Jour', of: 'sur', sched_t: 'Heure de la leçon quotidienne', sched_d: 'Choisissez l\'heure où vous êtes disponible. Vous recevez un rappel chaque jour à cette heure.', sched_save: 'Enregistrer', sched_off: 'Désactiver', sched_ok: 'Rappel enregistré.', sched_next: 'Prochain rappel',
+      today_lesson: 'Commencer la leçon du jour', today_msg: 'Bonjour ! Je suis prêt pour la leçon du jour.', lesson_time: 'C\'est l\'heure de votre leçon', open_lesson: 'Ouvrir', expired: 'Abonnement terminé', renew: 'Renouveler',
+      sub_active: 'Actif', notif_off_note: 'Les rappels s\'affichent quand l\'application est ouverte. Les notifications du téléphone ne sont pas garanties dans Pi Browser.',
+      err_no_subscription: 'Votre abonnement n\'est pas actif. Choisissez une formule.', err_daily_limit: 'Vous avez atteint la limite de messages du jour pour votre formule. Revenez demain.', err_age_invalid: 'Entrez un âge valide.',
+      paid_sub: 'Paiement reçu. Votre cours commence maintenant !', enroll_first: 'Renseignez d\'abord votre niveau et votre âge.',
+      loading_err: 'Impossible de charger cette page.', retry: 'Réessayer', mastered: 'maîtrisées', unit: 'Unité', home_card_t: 'Académie Learning Local',
+      home_card_d: '31 cours. Abonnez-vous une fois, apprenez chaque jour avec un enseignant IA.', explore: 'Découvrir', preview_note: 'Le programme se lit gratuitement. Étudier avec l\'enseignant demande un abonnement.',
+      err_ai_unavailable: 'Le tuteur est indisponible pour le moment. Vous n\'avez pas été débité. Réessayez.',
+      err_ai_not_configured: 'Le tuteur IA n\'est pas encore activé.', err_generic: 'Une erreur est survenue. Réessayez.',
+      correct: 'Correct', wrong: 'Faux', answer_was: 'Bonne réponse',
+    },
+  };
+  const ICON = {
+    'Languages': '🗣️', 'Math & Science': '🧮', 'Technology & Coding': '💻', 'Business & Finance': '📈', 'Arts & Music': '🎨',
+    'Trades & Skills': '🛠️', 'Exam Prep': '📝', 'Kids & School': '🎒', 'Health & Wellness': '🌿', 'Other': '✨',
+  };
+  const DOMAIN_FR = {
+    'Languages': 'Langues', 'Math & Science': 'Maths et sciences', 'Technology & Coding': 'Technologie et programmation',
+    'Business & Finance': 'Commerce et finance', 'Arts & Music': 'Arts et musique', 'Trades & Skills': 'Métiers et savoir-faire',
+    'Exam Prep': 'Préparation aux examens', 'Kids & School': 'Enfants et école', 'Health & Wellness': 'Santé et bien-être', 'Other': 'Autres',
+  };
+
+  let C = null; // context from app.js
+  const tr = (k) => (S[C.state.lang] && S[C.state.lang][k]) || S.en[k] || k;
+  const lg = (o) => (o && (o[C.state.lang] || o.en)) || '';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (s) => document.querySelector(s);
+  const fmtPi = (n) => `${Number(n).toLocaleString(C.state.lang, { maximumFractionDigits: 4 })} Pi`;
+  const errMsg = (e) => {
+    const code = e && e.code;
+    if (code && S.en['err_' + code]) return tr('err_' + code);
+    return tr('err_generic');
+  };
+  let cache = { catalog: null };
+  let studying = null; // study session state
+
+  // Safe, minimal formatting of tutor replies: escape first, then allow bold, code, lists and paragraphs.
+  function renderText(text) {
+    const blocks = String(text).split(/```/);
+    return blocks.map((b, i) => {
+      if (i % 2 === 1) return `<pre>${esc(b.replace(/^[a-z]*\n/i, '').trimEnd())}</pre>`;
+      const lines = esc(b).split('\n');
+      let out = ''; let list = null;
+      const close = () => { if (list) { out += `</${list}>`; list = null; } };
+      for (const raw of lines) {
+        const line = raw.trimEnd();
+        const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
+        const num = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+        const inl = (s) => s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
+        if (bullet) { if (list !== 'ul') { close(); out += '<ul>'; list = 'ul'; } out += `<li>${inl(bullet[1])}</li>`; }
+        else if (num) { if (list !== 'ol') { close(); out += '<ol>'; list = 'ol'; } out += `<li>${inl(num[1])}</li>`; }
+        else if (!line.trim()) { close(); }
+        else { close(); out += `<p>${inl(line)}</p>`; }
+      }
+      close();
+      return out;
+    }).join('');
+  }
+
+  async function loadCatalog() {
+    if (!cache.catalog) cache.catalog = await C.api('/academy/catalog');
+    return cache.catalog;
+  }
+  const levelName = (l) => tr('level_' + l);
+  const domainName = (d) => (C.state.lang === 'fr' ? DOMAIN_FR[d] || d : d);
+
+  function courseCard(c, extra) {
+    return `<a class="card ac-course" href="#/academy/course/${esc(c.id)}">
+      <div class="lesson-top"><h3>${esc(lg(c.title))}</h3><span class="tag">${esc(levelName(c.level))}</span></div>
+      <p class="muted">${esc(lg(c.summary))}</p>
+      <div class="meta"><span>${esc(c.unit_count)} ${esc(tr('units'))}</span>${extra || ''}</div></a>`;
+  }
+
+  const planName = (p) => tr('plan_' + p.id);
+  const planLen = (p) => (p.days <= 14 ? tr('weeks2') : p.days <= 31 ? tr('month1') : tr('months3'));
+  function planCards(plans, enrollmentId) {
+    return `<div class="ac-plans">${plans.map((p) => `<div class="card ac-plan">
+      <div class="lesson-top"><h3>${esc(planName(p))} · ${esc(planLen(p))}</h3><div class="price">${esc(fmtPi(p.price_pi))}</div></div>
+      <p class="muted">${esc(tr('one_payment'))} · ${esc(p.daily_cap)} ${esc(tr('per_day'))} · ${esc(tr('about_day'))} ${esc(fmtPi(p.price_pi / p.days))} ${esc(tr('pi_day'))}</p>
+      <button class="btn block" data-action="ac-buy" data-plan="${esc(p.id)}" data-enrollment="${esc(enrollmentId)}">${esc(tr('pay_pi'))} ${esc(fmtPi(p.price_pi))}</button></div>`).join('')}</div>`;
+  }
+
+  // ---------------------------------------------------------------- Pi payment: one block payment for the whole plan
+  async function buyPlan(enrollmentId, planId, btn) {
+    if (!C.state.user) { C.toast(tr('sign_in_needed'), true); return; }
+    if (!C.isPiBrowser() || !C.initPi()) { C.toast(tr('open_in_pi'), true); return; }
+    if (C.state.paying) return;
+    let sub;
+    try { sub = (await C.api(`/academy/enrollments/${encodeURIComponent(enrollmentId)}/subscribe`, { method: 'POST', body: { planId } })).subscription; } catch (e) { C.toast(errMsg(e), true); return; }
+    C.state.paying = true;
+    if (btn) btn.disabled = true;
+    const release = () => { C.state.paying = false; if (btn) btn.disabled = false; C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); };
+    window.Pi.createPayment({
+      amount: Number(sub.price_pi), memo: 'Learning Local Academy: course subscription', metadata: { subscriptionId: sub.id },
+    }, {
+      onReadyForServerApproval: (paymentId) => C.api('/academy/payments/approve', { method: 'POST', body: { paymentId, subscriptionId: sub.id } }).catch((e) => { C.toast(errMsg(e), true); }),
+      onReadyForServerCompletion: (paymentId, txid) => C.api('/academy/payments/complete', { method: 'POST', body: { paymentId, txid } })
+        .then(() => { C.state.paying = false; C.toast(tr('paid_sub')); C.refresh(); })
+        .catch((e) => { C.state.paying = false; if (btn) btn.disabled = false; C.toast(errMsg(e), true); }),
+      onCancel: () => { release(); C.toast(tr('pay_cancelled')); },
+      onError: () => { release(); C.toast(tr('pay_error'), true); },
+    });
+  }
+
+  // ---------------------------------------------------------------- Pages
+  async function pageAcademy() {
+    studying = null;
+    const my = C.state.rid;
+    C.loading();
+    try {
+      const cat = await loadCatalog();
+      const me = C.state.user ? await C.api('/academy/me').catch(() => null) : null;
+      if (my !== C.state.rid) return;
+      const enrolled = me ? me.enrollments : [];
+      const daysLeft = (sub) => Math.max(0, Math.ceil((new Date(sub.ends_at) - Date.now()) / 86400000));
+      C.view().innerHTML = `
+        <section class="ac-hero"><h1>🎓 ${esc(tr('title'))}</h1><p>${esc(tr('sub'))}</p><p class="ac-note">${esc(tr('ai_note'))}</p></section>
+        ${C.state.user ? '' : `<div class="card"><p>${esc(tr('sign_in_needed'))}</p><button class="btn" data-action="sign-in">${esc(tr('sign_in'))}</button></div>`}
+        ${enrolled.length ? `<div class="section-head"><h2>${esc(tr('my_courses'))}</h2></div>${enrolled.map((e) => `<a class="card" href="#/academy/study/${esc(e.id)}">
+          <div class="lesson-top"><h3>${esc(lg(e.title))}</h3><span class="tag ${e.subscription ? 'ok' : ''}">${e.subscription ? esc(daysLeft(e.subscription)) + ' ' + esc(tr('days_left')) : esc(tr('expired'))}</span></div>
+          <div class="ac-bar"><i style="width:${esc(e.percent)}%"></i></div>
+          <div class="meta"><span>${esc(e.mastered)}/${esc(e.unit_count)} ${esc(tr('mastered'))}</span><span>${esc(e.subscription ? tr('continue') : tr('choose_plan'))} →</span></div></a>`).join('')}` : ''}
+        ${cat.domains.map((d) => `<div class="section-head"><h2>${esc(ICON[d.domain] || '')} ${esc(domainName(d.domain))}</h2></div>${d.courses.map((c) => courseCard(c)).join('')}`).join('')}`;
+    } catch { if (my === C.state.rid) C.failed(); }
+  }
+
+  async function pageCourse(id) {
+    studying = null;
+    const my = C.state.rid;
+    C.loading();
+    try {
+      const { course, plans } = await C.api(`/academy/courses/${encodeURIComponent(id)}`);
+      if (my !== C.state.rid) return;
+      const lv = (k) => `<option value="${k}">${esc(tr('level_' + k))}</option>`;
+      C.view().innerHTML = `
+        <a href="#/academy" class="muted">${esc(tr('back_academy'))}</a>
+        <section class="ac-hero small"><span class="tag">${esc(domainName(course.domain))}</span><h1>${esc(lg(course.title))}</h1><p>${esc(lg(course.summary))}</p>
+          <div class="meta"><span>${esc(levelName(course.level))}</span><span>${esc(course.unit_count)} ${esc(tr('units'))}</span></div></section>
+        <div class="card"><h3>${esc(tr('syllabus'))}</h3><ol class="ac-syl">${course.units.map((u) => `<li>${esc(lg(u.title))}</li>`).join('')}</ol>
+          <p class="hint">${esc(tr('preview_note'))}</p></div>
+        <div class="card"><h3>${esc(tr('profile_t'))}</h3>
+          <label>${esc(tr('level_q'))}<select id="ac-level">${lv('beginner')}${lv('intermediate')}${lv('advanced')}</select></label>
+          <label>${esc(tr('age_q'))}<input id="ac-age" type="number" inputmode="numeric" min="4" max="100"></label>
+          <label>${esc(tr('goal_q'))}<input id="ac-goal" type="text" maxlength="200" placeholder="${esc(tr('goal_ph'))}"></label>
+          <div class="ac-plans-preview">${(plans || []).map((p) => `<div class="meta"><span>${esc(planName(p))} · ${esc(planLen(p))}</span><b>${esc(fmtPi(p.price_pi))}</b></div>`).join('')}</div>
+          <button class="btn block" data-action="ac-enroll" data-course="${esc(course.id)}">${esc(tr('choose_plan'))}</button></div>
+        <p class="hint">${esc(tr('ai_note'))}</p>`;
+    } catch { if (my === C.state.rid) C.failed(); }
+  }
+
+  async function enroll(courseId) {
+    if (!C.state.user) { C.toast(tr('sign_in_needed'), true); return; }
+    const age = parseInt(($('#ac-age') || {}).value, 10);
+    if (!Number.isInteger(age) || age < 4 || age > 100) { C.toast(tr('err_age_invalid'), true); return; }
+    let tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { /* default */ }
+    try {
+      const r = await C.api('/academy/enroll', { method: 'POST', body: { courseId, lang: C.state.lang, level: ($('#ac-level') || {}).value, age, goal: (($('#ac-goal') || {}).value || '').trim(), tz } });
+      location.hash = '#/academy/study/' + r.id;
+    } catch (e) { C.toast(errMsg(e), true); }
+  }
+
+  // ---------------------------------------------------------------- Study session
+  async function pageStudy(id, unitParam) {
+    const my = C.state.rid;
+    if (!C.state.user) { C.view().innerHTML = `<div class="empty"><p>${esc(tr('sign_in_needed'))}</p><button class="btn" data-action="sign-in">${esc(tr('sign_in'))}</button></div>`; return; }
+    C.loading();
+    try {
+      const d = await C.api(`/academy/enrollments/${encodeURIComponent(id)}${unitParam != null ? '?unit=' + encodeURIComponent(unitParam) : ''}`);
+      if (my !== C.state.rid) return;
+      studying = { id, course: d.course, unit: d.unit, recommended: d.recommended_unit, progress: d.progress, messages: d.messages, sub: d.subscription, pace: d.pace, plans: d.plans, enrollment: d.enrollment, costs: d.costs, passPercent: d.pass_percent, busy: false, quiz: null, result: null };
+      renderStudy();
+      markRead(id);
+    } catch { if (my === C.state.rid) C.failed(); }
+  }
+
+  const statusOf = (s, i) => { const p = s.progress.find((x) => x.unit_index === i); return p ? p.status : 'none'; };
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+  function renderStatus(s) {
+    const left = Math.max(0, Math.ceil((new Date(s.sub.ends_at) - Date.now()) / 86400000));
+    const pace = s.pace;
+    const paceLabel = pace ? tr('pace_' + pace.status) : '';
+    return `<div class="card ac-status">
+      <div class="lesson-top"><h3>${esc(planName({ id: s.sub.plan_id }))} · ${esc(planLen(s.sub))}</h3><span class="tag ok">${esc(left)} ${esc(tr('days_left'))}</span></div>
+      <p class="muted">${esc(tr('sub_until'))} ${esc(new Date(s.sub.ends_at).toLocaleDateString(C.state.lang))} · ${esc(tr('today_used'))}: ${esc(s.sub.used_today)}/${esc(s.sub.daily_cap)}</p>
+      ${pace ? `<p class="muted">${esc(tr('pace_t'))}: <b>${esc(paceLabel)}</b> · ${esc(tr('day_of'))} ${esc(pace.day)} ${esc(tr('of'))} ${esc(pace.days)}</p>` : ''}
+      <div class="ac-sched"><label>${esc(tr('sched_t'))}<input id="ac-time" type="time" value="${s.enrollment.sched_minutes != null ? hhmm(s.enrollment.sched_minutes) : '18:00'}"></label>
+        <button class="btn small" data-action="ac-sched">${esc(tr('sched_save'))}</button>
+        ${s.enrollment.sched_minutes != null ? `<button class="btn small alt" data-action="ac-sched-off">${esc(tr('sched_off'))}</button>` : ''}</div>
+      <p class="hint">${esc(tr('sched_d'))} ${esc(tr('notif_off_note'))}</p></div>`;
+  }
+
+  function renderStudy() {
+    const s = studying; if (!s) return;
+    const u = s.course.units[s.unit];
+    const mastered = s.progress.filter((p) => p.status === 'mastered').length;
+    const active = !!s.sub;
+    const capped = active && s.sub.used_today >= s.sub.daily_cap;
+    const locked = !active || capped;
+    let body;
+    if (s.result) body = renderResult(s);
+    else if (s.quiz) body = renderQuiz(s);
+    else {
+      body = `<div class="ac-chat" id="ac-chat">
+        ${s.messages.length ? s.messages.map((m) => bubble(m)).join('') : `<div class="ac-empty"><p>${esc(lg(u.title))}</p><button class="btn" data-action="ac-begin"${locked ? ' disabled' : ''}>${esc(tr('today_lesson'))}</button></div>`}
+        ${s.busy ? `<div class="ac-bubble ai typing"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('tutor_thinking'))}</div>` : ''}
+      </div>
+      ${capped ? `<div class="card"><p>${esc(tr('err_daily_limit'))}</p></div>` : ''}
+      <div class="ac-input"><textarea id="ac-text" rows="2" maxlength="1500" placeholder="${esc(tr('type_here'))}"${locked || s.busy ? ' disabled' : ''}></textarea>
+        <button class="btn" data-action="ac-send"${locked || s.busy ? ' disabled' : ''}>${esc(tr('send'))}</button></div>
+      <div class="ac-tools">${s.messages.length ? `<button class="chip" data-action="ac-begin"${locked || s.busy ? ' disabled' : ''}>▶ ${esc(tr('today_lesson'))}</button>` : ''}
+        <button class="chip" data-action="ac-quiz"${locked || s.busy ? ' disabled' : ''}>📝 ${esc(tr('quiz'))}</button></div>`;
+    }
+    C.view().innerHTML = `
+      <a href="#/academy" class="muted">${esc(tr('back_academy'))}</a>
+      <div class="lesson-top"><h2>${esc(lg(s.course.title))}</h2></div>
+      ${active ? renderStatus(s) : `<div class="card"><h3>${esc(tr('plans_t'))}</h3><p class="muted">${esc(tr('no_credits'))}</p><p class="hint">${esc(tr('plans_sub'))}</p></div>${planCards(s.plans, s.id)}`}
+      <div class="ac-bar"><i style="width:${Math.round((mastered / s.course.units.length) * 100)}%"></i></div>
+      <div class="days ac-units">${s.course.units.map((x) => `<button class="chip${x.index === s.unit ? ' on' : ''}" data-action="ac-unit" data-unit="${x.index}">${statusOf(s, x.index) === 'mastered' ? '✓ ' : ''}${esc(x.index + 1)}</button>`).join('')}</div>
+      <h3>${esc(tr('unit'))} ${esc(s.unit + 1)}: ${esc(lg(u.title))}</h3>
+      ${body}
+      <p class="hint">${esc(tr('ai_note'))}</p>`;
+    const chat = $('#ac-chat'); if (chat) chat.scrollTop = chat.scrollHeight;
+    const ta = $('#ac-text');
+    if (ta) ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); } });
+  }
+
+  async function saveSchedule(off) {
+    const s = studying; if (!s) return;
+    const v = ($('#ac-time') || {}).value || '18:00';
+    const [h, m] = v.split(':').map(Number);
+    let tz = s.enrollment.tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* keep */ }
+    try {
+      const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/schedule`, { method: 'POST', body: { minutes: off ? null : h * 60 + m, tz } });
+      s.enrollment.sched_minutes = off ? null : h * 60 + m; s.enrollment.tz = tz;
+      if (!off && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch { /* optional */ } }
+      renderStudy(); C.toast(off ? tr('sched_off') : tr('sched_ok') + (r.next_due_at ? ' ' + new Date(r.next_due_at).toLocaleTimeString(C.state.lang, { hour: '2-digit', minute: '2-digit' }) : ''));
+    } catch (e) { C.toast(errMsg(e), true); }
+  }
+
+  // ---------------------------------------------------------------- Lesson-time reminders
+  let pollTimer = null; let shown = new Set();
+  async function markRead(enrollmentId) { if (C.state.user) await C.api('/academy/notifications/read', { method: 'POST', body: { enrollmentId } }).catch(() => {}); hideBanner(); }
+  function hideBanner() { const b = document.getElementById('ac-banner'); if (b) b.remove(); }
+  function showBanner(n) {
+    hideBanner();
+    const b = document.createElement('a');
+    b.id = 'ac-banner'; b.className = 'ac-banner'; b.href = `#/academy/study/${n.enrollment_id}`;
+    b.textContent = `🔔 ${tr('lesson_time')}: ${lg(n.title)} · ${tr('open_lesson')} →`;
+    document.body.appendChild(b);
+    if (!shown.has(n.id)) {
+      shown.add(n.id);
+      try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* optional */ }
+      try { if ('Notification' in window && Notification.permission === 'granted') new Notification(tr('lesson_time'), { body: lg(n.title) }); } catch { /* optional */ }
+    }
+  }
+  async function pollNotifications() {
+    if (!C || !C.state.user || document.hidden) return;
+    try { const r = await C.api('/academy/notifications'); if (r.notifications.length) showBanner(r.notifications[0]); else hideBanner(); } catch { /* offline: try later */ }
+  }
+  function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(pollNotifications, 60_000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNotifications(); });
+    setTimeout(pollNotifications, 4000);
+  }
+
+  const bubble = (m) => (m.role === 'user'
+    ? `<div class="ac-bubble me">${esc(m.content).replace(/\n/g, '<br>')}</div>`
+    : `<div class="ac-bubble ai">${renderText(m.content)}<button class="ac-report" data-action="ac-report" data-mid="${esc(m.id)}">⚑ ${esc(tr('report'))}</button></div>`);
+
+  async function send(textOverride) {
+    const s = studying; if (!s || s.busy) return;
+    const ta = $('#ac-text');
+    const text = (textOverride || (ta ? ta.value : '')).trim();
+    if (!text) return;
+    s.messages.push({ id: 'tmp', role: 'user', content: text });
+    s.busy = true; renderStudy();
+    try {
+      const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/chat`, { method: 'POST', body: { unitIndex: s.unit, message: text } });
+      s.messages[s.messages.length - 1].id = r.user_message_id;
+      s.messages.push(r.message); s.sub.used_today = r.used_today;
+      if (!s.progress.find((p) => p.unit_index === s.unit)) s.progress.push({ unit_index: s.unit, status: 'learning', best_score: 0 });
+    } catch (e) {
+      s.messages.pop();
+      if (e && e.code === 'daily_limit') s.sub.used_today = s.sub.daily_cap;
+      if (e && e.code === 'no_subscription') s.sub = null;
+      C.toast(errMsg(e), true);
+    } finally { s.busy = false; renderStudy(); }
+  }
+
+  async function startQuiz() {
+    const s = studying; if (!s || s.busy) return;
+    s.busy = true; C.toast(tr('tutor_thinking'));
+    try {
+      const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/quiz`, { method: 'POST', body: { unitIndex: s.unit } });
+      s.quiz = r.quiz; s.sub.used_today = r.used_today; s.picks = new Array(r.quiz.questions.length).fill(-1);
+    } catch (e) { C.toast(errMsg(e), true); } finally { s.busy = false; renderStudy(); const tz = document.getElementById('toast'); if (tz && !tz.classList.contains('err')) tz.hidden = true; }
+  }
+
+  function renderQuiz(s) {
+    return `<div class="card"><h3>${esc(tr('quiz_title'))}</h3>${s.quiz.questions.map((q, i) => `<fieldset class="ac-q"><legend>${i + 1}. ${esc(q.q)}</legend>
+      ${q.options.map((o, k) => `<label class="ac-opt"><input type="radio" name="q${i}" value="${k}" data-q="${i}" ${s.picks[i] === k ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</fieldset>`).join('')}
+      <button class="btn block" data-action="ac-submit"${s.picks.includes(-1) ? ' disabled' : ''}>${esc(tr('submit_quiz'))}</button></div>`;
+  }
+
+  async function submitQuiz() {
+    const s = studying; if (!s || !s.quiz || s.picks.includes(-1)) return;
+    try {
+      const r = await C.api(`/academy/quizzes/${encodeURIComponent(s.quiz.id)}/submit`, { method: 'POST', body: { answers: s.picks } });
+      s.result = r; s.resultQuestions = s.quiz.questions;
+      const prev = s.progress.find((p) => p.unit_index === s.unit);
+      if (prev) { prev.best_score = Math.max(prev.best_score, r.score); if (r.passed) prev.status = 'mastered'; } else s.progress.push({ unit_index: s.unit, status: r.passed ? 'mastered' : 'learning', best_score: r.score });
+      s.quiz = null; renderStudy();
+    } catch (e) { C.toast(errMsg(e), true); }
+  }
+
+  function renderResult(s) {
+    const r = s.result;
+    return `<div class="card"><h3>${esc(tr('score'))}: ${esc(r.score)}%</h3>
+      <p class="${r.passed ? 'ok-text' : 'muted'}">${esc(r.course_done ? tr('course_done') : r.passed ? tr('passed') : tr('not_yet'))}</p>
+      ${r.results.map((x, i) => { const q = s.resultQuestions[i]; return `<div class="ac-res ${x.correct ? 'good' : 'bad'}"><b>${i + 1}. ${esc(q.q)}</b>
+        <div>${x.correct ? '✓ ' + esc(tr('correct')) : '✗ ' + esc(tr('wrong')) + ' · ' + esc(tr('answer_was')) + ': ' + esc(q.options[x.answer])}</div>
+        ${x.explanation ? `<div class="muted">${esc(x.explanation)}</div>` : ''}</div>`; }).join('')}
+      <div class="actions">${r.next_unit != null ? `<button class="btn" data-action="ac-unit" data-unit="${r.next_unit}">${esc(tr('next_unit'))}</button>` : ''}
+      <button class="btn alt" data-action="ac-back-lesson">${esc(tr('try_again'))}</button></div></div>`;
+  }
+
+  function reportMessage(mid) {
+    C.openModal(`<h3>${esc(tr('report'))}</h3><p class="muted">${esc(tr('report_ask'))}</p>
+      <textarea id="ac-report-note" rows="3" maxlength="500"></textarea>
+      <div class="actions"><button class="btn" data-action="ac-report-send" data-mid="${esc(mid)}">${esc(tr('report'))}</button>
+      <button class="btn alt" data-action="close-modal">OK</button></div>`);
+  }
+  async function sendReport(mid) {
+    const el = $('#ac-report-note');
+    try { await C.api(`/academy/messages/${encodeURIComponent(mid)}/report`, { method: 'POST', body: { note: el ? el.value.trim() : '' } }); C.closeModal(); C.toast(tr('reported')); } catch (e) { C.toast(errMsg(e), true); }
+  }
+
+  // ---------------------------------------------------------------- Wiring
+  function init(ctx) {
+    C = ctx;
+    const a = C.actions;
+    a['ac-enroll'] = (el) => enroll(el.dataset.course);
+    a['ac-buy'] = (el) => buyPlan(el.dataset.enrollment, el.dataset.plan, el);
+    a['ac-sched'] = () => saveSchedule(false);
+    a['ac-sched-off'] = () => saveSchedule(true);
+    a['ac-begin'] = () => send(tr('today_msg'));
+    a['ac-send'] = () => send();
+    a['ac-quiz'] = () => startQuiz();
+    a['ac-submit'] = () => submitQuiz();
+    a['ac-back-lesson'] = () => { if (studying) { studying.result = null; renderStudy(); } };
+    a['ac-unit'] = (el) => {
+      if (!studying) return;
+      const id = studying.id; studying.result = null; studying.quiz = null;
+      if (Number(el.dataset.unit) === studying.unit) { renderStudy(); return; }
+      location.hash = `#/academy/study/${id}?unit=${el.dataset.unit}`;
+    };
+    a['ac-report'] = (el) => reportMessage(el.dataset.mid);
+    a['ac-report-send'] = (el) => sendReport(el.dataset.mid);
+    startPolling();
+    document.addEventListener('change', (ev) => {
+      const el = ev.target;
+      if (el && el.dataset && el.dataset.q !== undefined && el.type === 'radio' && studying && studying.quiz) {
+        studying.picks[Number(el.dataset.q)] = Number(el.value);
+        const btn = document.querySelector('[data-action="ac-submit"]');
+        if (btn) btn.disabled = studying.picks.includes(-1);
+      }
+    });
+  }
+
+  function routes() {
+    return [
+      [/^#\/academy$/, () => pageAcademy(), 'academy'],
+      [/^#\/academy\/course\/([a-z0-9-]{3,60})$/, (m) => pageCourse(m[1]), 'academy'],
+      [/^#\/academy\/study\/([0-9a-f-]{36})(?:\?unit=(\d{1,2}))?$/i, (m) => pageStudy(m[1], m[2]), 'academy'],
+    ];
+  }
+
+  function homeCard() {
+    if (!C) return '';
+    return `<a class="card ac-promo" href="#/academy"><div class="ic">🎓</div><div><h3>${esc(tr('home_card_t'))}</h3><p class="muted">${esc(tr('home_card_d'))}</p></div><span class="btn small alt">${esc(tr('explore'))}</span></a>`;
+  }
+
+  window.LLAcademy = { init, routes, homeCard };
+})();

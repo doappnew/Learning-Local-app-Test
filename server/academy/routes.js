@@ -1,0 +1,451 @@
+'use strict';
+const { COURSES, COURSE_BY_ID, DOMAINS, publicCourse } = require('./catalog');
+const { zonedToUtc, localParts } = require('../booking');
+const tutor = require('./tutor');
+
+// Course subscriptions: ONE payment in Pi for the whole period. Prices are for the Testnet and easy to change here.
+// The same course is spread over the period: the shorter the plan, the denser and the dearer per day.
+const PLANS = [
+  { id: 'intensive', style: 'intensive', days: 14, price_pi: 2, daily_cap: 150 },
+  { id: 'steady', style: 'steady', days: 30, price_pi: 3, daily_cap: 100 },
+  { id: 'relaxed', style: 'relaxed', days: 90, price_pi: 6, daily_cap: 50 },
+];
+const PLAN_BY_ID = Object.fromEntries(PLANS.map((p) => [p.id, p]));
+const LEVELS = ['beginner', 'intermediate', 'advanced'];
+const COST = { chat: 1, quiz: 2 }; // counted against the daily message cap
+const PASS_PERCENT = 70;
+
+/**
+ * Mounts the Academy API under /api/academy.
+ * ctx comes from createApp: { app, q, requireAuth, writeLimiter, ah, HttpError, bad, str, num, pi, claude, isAdmin,
+ *   UUID_RE, PAYMENT_ID_RE, TXID_RE, sameAmount }
+ */
+function mountAcademy(ctx) {
+  const { app, q, requireAuth, writeLimiter, ah, HttpError, bad, str, num, pi, claude, isAdmin, UUID_RE, PAYMENT_ID_RE, TXID_RE, sameAmount } = ctx;
+  const pending = new Set();
+  const matJobs = new Map(); // in-flight material generation (dedupe) // background jobs (memory refresh), awaited in tests
+  const P = '/api/academy';
+  const requireAdmin = (req, _res, next) => (isAdmin(req.user) ? next() : next(new HttpError(403, 'forbidden')));
+  const needAi = (_req, _res, next) => (claude && claude.configured ? next() : next(new HttpError(503, 'ai_not_configured')));
+
+  const DAY_MS = 86400_000;
+  const nowMs = () => Date.now();
+
+  // ---- subscriptions & daily cap
+  const activeSub = async (enrollmentId, at = new Date()) => (await q(
+    "select * from ai_subscriptions where enrollment_id = $1 and status = 'paid' and starts_at <= $2 and ends_at > $2 order by ends_at desc limit 1", [enrollmentId, at])).rows[0] || null;
+  const dayKey = (tz) => { const p = localParts(nowMs(), tz); return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
+  const usedToday = async (e) => {
+    const r = await q('select used from ai_usage where enrollment_id = $1 and day = $2', [e.id, dayKey(e.tz)]);
+    return r.rows[0] ? r.rows[0].used : 0;
+  };
+  // Atomic daily cap: the counter can never pass the plan's limit, even with concurrent requests.
+  const spend = async (e, sub, n) => {
+    const r = await q(
+      `insert into ai_usage (enrollment_id, day, used) values ($1,$2,$3)
+       on conflict (enrollment_id, day) do update set used = ai_usage.used + $3 where ai_usage.used + $3 <= $4 returning used`,
+      [e.id, dayKey(e.tz), n, sub.daily_cap]);
+    if (!r.rowCount) throw new HttpError(429, 'daily_limit');
+    return r.rows[0].used;
+  };
+  const refund = (e, n) => q('update ai_usage set used = greatest(used - $3, 0) where enrollment_id = $1 and day = $2', [e.id, dayKey(e.tz), n]).catch(() => {});
+  async function requireAccess(e) {
+    const sub = await activeSub(e.id);
+    if (!sub) throw new HttpError(402, 'no_subscription');
+    return sub;
+  }
+
+  // ---- pacing: the same course spread over the plan's days
+  function paceOf(e, sub, course, masteredCount) {
+    const total = course.units.length;
+    const start = localParts(new Date(sub.starts_at).getTime(), e.tz);
+    const today = localParts(nowMs(), e.tz);
+    const dayIdx = Math.max(0, Math.round((Date.UTC(today.y, today.m - 1, today.d) - Date.UTC(start.y, start.m - 1, start.d)) / DAY_MS));
+    const day = Math.min(dayIdx + 1, sub.days);
+    const expected = Math.min(total, Math.floor((day * total) / sub.days));
+    const status = masteredCount >= total ? 'done' : masteredCount > expected ? 'ahead' : masteredCount === expected ? 'on_track' : 'behind';
+    return { day, days: sub.days, total, mastered: masteredCount, expected, status };
+  }
+  // next local wall-clock occurrence of `minutes` strictly after `after`
+  function nextDue(after, tz, minutes) {
+    const base = localParts(after, tz);
+    for (let i = 0; i <= 2; i += 1) {
+      const dt = new Date(Date.UTC(base.y, base.m - 1, base.d + i));
+      const t = zonedToUtc(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate(), minutes, tz);
+      if (t > after) return new Date(t);
+    }
+    return new Date(after + DAY_MS);
+  }
+
+  // Creates "lesson time" notifications for every due schedule. Safe to call often and from several instances.
+  async function tick() {
+    const due = (await q("select id, user_id, tz, sched_minutes, next_due_at from ai_enrollments where sched_minutes is not null and next_due_at is not null and next_due_at <= now() limit 200")).rows;
+    for (const e of due) {
+      const sub = await activeSub(e.id, new Date());
+      const upcoming = nextDue(nowMs(), e.tz, e.sched_minutes);
+      const claimed = await q('update ai_enrollments set next_due_at = $3 where id = $1 and next_due_at = $2', [e.id, e.next_due_at, upcoming]);
+      if (!claimed.rowCount) continue;
+      if (sub) await q("insert into ai_notifications (user_id, enrollment_id, kind, due_at) values ($1,$2,'lesson_time',$3) on conflict do nothing", [e.user_id, e.id, e.next_due_at]);
+    }
+    return due.length;
+  }
+
+  // ---------------------------------------------------------------- Public catalog
+  app.get(`${P}/catalog`, (_req, res) => {
+    res.json({
+      domains: DOMAINS.map((d) => ({ domain: d, courses: COURSES.filter((c) => c.domain === d).map((c) => publicCourse(c, false)) })),
+      plans: PLANS, costs: COST, pass_percent: PASS_PERCENT, ai_ready: !!(claude && claude.configured),
+    });
+  });
+
+  app.get(`${P}/courses/:id`, (req, res) => {
+    const c = COURSE_BY_ID[req.params.id];
+    if (!c) throw new HttpError(404, 'not_found');
+    res.json({ course: publicCourse(c, true), plans: PLANS });
+  });
+
+  const validTz = (tz) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return typeof tz === 'string' && tz.length <= 64; } catch { return false; } };
+  const subView = (sub, used) => (sub ? { id: sub.id, plan_id: sub.plan_id, days: sub.days, daily_cap: sub.daily_cap, starts_at: sub.starts_at, ends_at: sub.ends_at, used_today: used } : null);
+
+  // ---------------------------------------------------------------- My academy
+  app.get(`${P}/me`, requireAuth, ah(async (req, res) => {
+    const r = await q(
+      `select e.id, e.course_id, e.lang, e.last_unit, e.created_at, e.tz, e.sched_minutes,
+         (select count(*) from ai_unit_progress p where p.enrollment_id = e.id and p.status = 'mastered')::int as mastered
+       from ai_enrollments e where e.user_id = $1 order by e.created_at desc`, [req.user.id]);
+    const enrollments = [];
+    for (const e of r.rows.filter((x) => COURSE_BY_ID[x.course_id])) {
+      const c = COURSE_BY_ID[e.course_id];
+      const sub = await activeSub(e.id);
+      enrollments.push({ ...e, title: c.title, domain: c.domain, unit_count: c.units.length, percent: Math.round((e.mastered / c.units.length) * 100), subscription: subView(sub, sub ? await usedToday(e) : 0) });
+    }
+    const unread = (await q('select count(*)::int as n from ai_notifications where user_id = $1 and read_at is null', [req.user.id])).rows[0].n;
+    res.json({ enrollments, unread });
+  }));
+
+  app.post(`${P}/enroll`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const b = req.body || {};
+    if (typeof b.courseId !== 'string' || !COURSE_BY_ID[b.courseId]) throw bad('course_invalid');
+    const lang = b.lang === 'fr' ? 'fr' : 'en';
+    const level = LEVELS.includes(b.level) ? b.level : 'beginner';
+    let age = null;
+    if (b.age != null && b.age !== '') { age = num(b.age, { min: 4, max: 100, field: 'age', integer: true }); }
+    const goal = typeof b.goal === 'string' ? b.goal.trim().slice(0, 200) : '';
+    const tz = validTz(b.tz) ? b.tz : 'UTC';
+    const r = await q(
+      `insert into ai_enrollments (user_id, course_id, lang, level, age, goal, tz) values ($1,$2,$3,$4,$5,$6,$7)
+       on conflict (user_id, course_id) do update set lang = excluded.lang, level = excluded.level, age = excluded.age, goal = excluded.goal, tz = excluded.tz returning id`,
+      [req.user.id, b.courseId, lang, level, age, goal, tz]);
+    res.status(201).json({ id: r.rows[0].id });
+  }));
+
+  async function loadEnrollment(req) {
+    if (!UUID_RE.test(req.params.id)) throw new HttpError(404, 'not_found');
+    const r = await q('select * from ai_enrollments where id = $1 and user_id = $2', [req.params.id, req.user.id]);
+    const e = r.rows[0];
+    if (!e || !COURSE_BY_ID[e.course_id]) throw new HttpError(404, 'not_found');
+    return { e, course: COURSE_BY_ID[e.course_id] };
+  }
+  const readUnit = (course, v) => {
+    const i = typeof v === 'string' ? Number(v) : v;
+    if (!Number.isInteger(i) || i < 0 || i >= course.units.length) throw bad('unit_invalid');
+    return course.units[i];
+  };
+  const masteredCount = async (id) => (await q("select count(*)::int as n from ai_unit_progress where enrollment_id = $1 and status = 'mastered'", [id])).rows[0].n;
+
+  app.get(`${P}/enrollments/:id`, requireAuth, ah(async (req, res) => {
+    const { e, course } = await loadEnrollment(req);
+    const sub = await activeSub(e.id);
+    const prog = (await q('select unit_index, status, best_score from ai_unit_progress where enrollment_id = $1', [e.id])).rows;
+    const done = prog.filter((p) => p.status === 'mastered');
+    const recommended = course.units.findIndex((u) => !done.some((p) => p.unit_index === u.index));
+    const unit = readUnit(course, req.query.unit != null ? req.query.unit : (recommended >= 0 ? recommended : e.last_unit));
+    const msgs = await q(
+      `select id, role, content, created_at from ai_messages where enrollment_id = $1 and unit_index = $2
+       order by id desc limit 60`, [e.id, unit.index]);
+    res.json({
+      enrollment: { id: e.id, lang: e.lang, level: e.level, age: e.age, goal: e.goal, tz: e.tz, sched_minutes: e.sched_minutes, next_due_at: e.next_due_at },
+      course: publicCourse(course, true), unit: unit.index, recommended_unit: recommended,
+      progress: prog, messages: msgs.rows.reverse(), costs: COST, pass_percent: PASS_PERCENT, plans: PLANS,
+      subscription: subView(sub, sub ? await usedToday(e) : 0),
+      pace: sub ? paceOf(e, sub, course, done.length) : null,
+    });
+  }));
+
+  // Daily lesson time: the learner picks the hour; the app reminds them every day while subscribed.
+  app.post(`${P}/enrollments/:id/schedule`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const { e } = await loadEnrollment(req);
+    await requireAccess(e);
+    const b = req.body || {};
+    const tz = validTz(b.tz) ? b.tz : e.tz;
+    if (b.minutes === null) {
+      await q('update ai_enrollments set sched_minutes = null, next_due_at = null, tz = $2 where id = $1', [e.id, tz]);
+      return res.json({ ok: true, next_due_at: null });
+    }
+    const minutes = num(b.minutes, { min: 0, max: 1439, field: 'minutes', integer: true });
+    const due = nextDue(nowMs(), tz, minutes);
+    await q('update ai_enrollments set sched_minutes = $2, tz = $3, next_due_at = $4 where id = $1', [e.id, minutes, tz, due]);
+    res.json({ ok: true, next_due_at: due.toISOString() });
+  }));
+
+  // ---------------------------------------------------------------- Notifications
+  app.get(`${P}/notifications`, requireAuth, ah(async (req, res) => {
+    await tick().catch((err) => console.error('academy tick failed', err.message));
+    const r = await q(
+      `select n.id, n.enrollment_id, n.kind, n.due_at, n.created_at, e.course_id from ai_notifications n
+       join ai_enrollments e on e.id = n.enrollment_id where n.user_id = $1 and n.read_at is null order by n.id desc limit 20`, [req.user.id]);
+    res.json({ notifications: r.rows.filter((n) => COURSE_BY_ID[n.course_id]).map((n) => ({ ...n, title: COURSE_BY_ID[n.course_id].title })) });
+  }));
+  app.post(`${P}/notifications/read`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const id = req.body && req.body.enrollmentId;
+    if (id && !UUID_RE.test(id)) throw bad('enrollment_invalid');
+    await q('update ai_notifications set read_at = now() where user_id = $1 and read_at is null and ($2::uuid is null or enrollment_id = $2::uuid)', [req.user.id, id || null]);
+    res.json({ ok: true });
+  }));
+
+  // ---------------------------------------------------------------- Dense unit material (written once, reused)
+  const levelBucket = (l) => (LEVELS.includes(l) ? l : 'beginner');
+  async function getMaterial(course, unit, lang, level) {
+    const lv = levelBucket(level);
+    const found = await q('select content from ai_unit_material where course_id = $1 and unit_index = $2 and level = $3 and lang = $4', [course.id, unit.index, lv, lang]);
+    if (found.rows[0]) return found.rows[0].content;
+    const key = `${course.id}|${unit.index}|${lv}|${lang}`;
+    if (!matJobs.has(key)) {
+      const job = tutor.generateMaterial(claude, { course, unit, lang, level: lv })
+        .then(async (content) => { await q('insert into ai_unit_material (course_id, unit_index, level, lang, content) values ($1,$2,$3,$4,$5) on conflict do nothing', [course.id, unit.index, lv, lang, content]); return content; })
+        .finally(() => matJobs.delete(key));
+      matJobs.set(key, job);
+    }
+    return matJobs.get(key);
+  }
+
+  // ---------------------------------------------------------------- Tutor chat
+  app.post(`${P}/enrollments/:id/chat`, requireAuth, needAi, writeLimiter, ah(async (req, res) => {
+    const { e, course } = await loadEnrollment(req);
+    const unit = readUnit(course, req.body && req.body.unitIndex);
+    const message = str(req.body && req.body.message, { min: 1, max: 1500, field: 'message' });
+    const sub = await requireAccess(e);
+    await spend(e, sub, COST.chat);
+    let userMsgId;
+    try {
+      userMsgId = (await q('insert into ai_messages (enrollment_id, unit_index, role, content) values ($1,$2,$3,$4) returning id', [e.id, unit.index, 'user', message])).rows[0].id;
+      const hist = (await q('select role, content from ai_messages where enrollment_id = $1 and unit_index = $2 order by id desc limit 16', [e.id, unit.index])).rows.reverse();
+      while (hist.length && hist[0].role !== 'user') hist.shift();
+      const mem = (await q('select summary from ai_memory where enrollment_id = $1', [e.id])).rows[0];
+      const mastered = await masteredCount(e.id);
+      const material = await getMaterial(course, unit, e.lang, e.level).catch(() => null); // lessons still work without it
+      const system = tutor.buildSystemPrompt({
+        course, unit, lang: e.lang, memory: mem && mem.summary, material,
+        profile: { level: e.level, age: e.age, goal: e.goal },
+        plan: { style: PLAN_BY_ID[sub.plan_id] ? PLAN_BY_ID[sub.plan_id].style : '', daily_cap: sub.daily_cap },
+        pace: paceOf(e, sub, course, mastered),
+      });
+      const reply = await claude.complete({ system, messages: hist, maxTokens: 1000 });
+      const saved = (await q('insert into ai_messages (enrollment_id, unit_index, role, content) values ($1,$2,$3,$4) returning id, created_at', [e.id, unit.index, 'assistant', reply])).rows[0];
+      await q('update ai_enrollments set last_unit = $2 where id = $1', [e.id, unit.index]);
+      await q("insert into ai_unit_progress (enrollment_id, unit_index) values ($1,$2) on conflict do nothing", [e.id, unit.index]);
+      const turns = (await q(
+        `insert into ai_memory (enrollment_id, turns_since) values ($1, 1)
+         on conflict (enrollment_id) do update set turns_since = ai_memory.turns_since + 1 returning turns_since, summary`, [e.id])).rows[0];
+      if (turns.turns_since >= tutor.MEMORY_EVERY) {
+        const job = (async () => {
+          const recent = (await q('select role, content from ai_messages where enrollment_id = $1 order by id desc limit 14', [e.id])).rows.reverse();
+          const summary = await tutor.refreshMemory(claude, { previous: turns.summary, recent, course, unit, lang: e.lang });
+          await q('update ai_memory set summary = $2, turns_since = 0, updated_at = now() where enrollment_id = $1', [e.id, summary]);
+        })().catch((err) => console.error('academy memory refresh failed', err && err.status)).finally(() => pending.delete(job));
+        pending.add(job);
+      }
+      res.json({ message: { id: saved.id, role: 'assistant', content: reply, created_at: saved.created_at }, user_message_id: userMsgId, used_today: await usedToday(e), daily_cap: sub.daily_cap });
+    } catch (err) {
+      // A failed answer never counts against the daily limit.
+      if (userMsgId) await q('delete from ai_messages where id = $1', [userMsgId]).catch(() => {});
+      await refund(e, COST.chat);
+      if (err instanceof HttpError) throw err;
+      console.error('academy chat failed', err && err.status);
+      throw new HttpError(502, 'ai_unavailable');
+    }
+  }));
+
+  app.post(`${P}/messages/:id/report`, requireAuth, writeLimiter, ah(async (req, res) => {
+    if (!/^\d{1,18}$/.test(req.params.id)) throw new HttpError(404, 'not_found');
+    const note = str(req.body && req.body.note, { max: 500, field: 'note' });
+    const m = await q(
+      `select m.id from ai_messages m join ai_enrollments e on e.id = m.enrollment_id
+       where m.id = $1 and e.user_id = $2 and m.role = 'assistant'`, [req.params.id, req.user.id]);
+    if (!m.rows[0]) throw new HttpError(404, 'not_found');
+    await q('insert into ai_reports (user_id, message_id, note) values ($1,$2,$3)', [req.user.id, m.rows[0].id, note]);
+    res.status(201).json({ ok: true });
+  }));
+
+  // ---------------------------------------------------------------- Quizzes
+  const stripAnswers = (qs) => qs.map((x) => ({ q: x.q, options: x.options }));
+
+  app.post(`${P}/enrollments/:id/quiz`, requireAuth, needAi, writeLimiter, ah(async (req, res) => {
+    const { e, course } = await loadEnrollment(req);
+    const unit = readUnit(course, req.body && req.body.unitIndex);
+    const sub = await requireAccess(e);
+    // Reuse a recent unfinished quiz instead of counting twice.
+    const open = await q(
+      `select id, questions from ai_quizzes where enrollment_id = $1 and unit_index = $2 and submitted_at is null
+       and created_at > now() - interval '30 minutes' order by created_at desc limit 1`, [e.id, unit.index]);
+    if (open.rows[0]) return res.json({ quiz: { id: open.rows[0].id, questions: stripAnswers(open.rows[0].questions) }, used_today: await usedToday(e) });
+    await spend(e, sub, COST.quiz);
+    try {
+      const mem = (await q('select summary from ai_memory where enrollment_id = $1', [e.id])).rows[0];
+      const recent = (await q("select content from ai_messages where enrollment_id = $1 and unit_index = $2 and role = 'assistant' order by id desc limit 4", [e.id, unit.index])).rows.reverse().map((m) => m.content).join('\n---\n');
+      const questions = await tutor.generateQuiz(claude, { course, unit, lang: e.lang, memory: mem && mem.summary, recent });
+      const ins = await q('insert into ai_quizzes (enrollment_id, unit_index, questions) values ($1,$2,$3::jsonb) returning id', [e.id, unit.index, JSON.stringify(questions)]);
+      res.json({ quiz: { id: ins.rows[0].id, questions: stripAnswers(questions) }, used_today: await usedToday(e) });
+    } catch (err) {
+      await refund(e, COST.quiz);
+      if (err instanceof HttpError) throw err;
+      console.error('academy quiz failed', err && err.status);
+      throw new HttpError(502, 'ai_unavailable');
+    }
+  }));
+
+  app.post(`${P}/quizzes/:id/submit`, requireAuth, writeLimiter, ah(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) throw new HttpError(404, 'not_found');
+    const r = await q(
+      `select z.*, e.course_id from ai_quizzes z join ai_enrollments e on e.id = z.enrollment_id
+       where z.id = $1 and e.user_id = $2`, [req.params.id, req.user.id]);
+    const z = r.rows[0];
+    if (!z) throw new HttpError(404, 'not_found');
+    const questions = z.questions;
+    const results = (answers) => questions.map((x, i) => ({ correct: answers[i] === x.answer, answer: x.answer, picked: answers[i], explanation: x.explanation }));
+    if (z.submitted_at) return res.json({ score: z.score, passed: z.score >= PASS_PERCENT, results: results(z.answers || []), already: true });
+    const answers = req.body && req.body.answers;
+    if (!Array.isArray(answers) || answers.length !== questions.length || !answers.every((a) => Number.isInteger(a) && a >= 0 && a <= 3)) throw bad('answers_invalid');
+    const res2 = results(answers);
+    const score = Math.round((res2.filter((x) => x.correct).length / questions.length) * 100);
+    const u = await q('update ai_quizzes set answers = $2::jsonb, score = $3, submitted_at = now() where id = $1 and submitted_at is null', [z.id, JSON.stringify(answers), score]);
+    if (!u.rowCount) throw new HttpError(409, 'already_submitted');
+    const passed = score >= PASS_PERCENT;
+    await q(
+      `insert into ai_unit_progress (enrollment_id, unit_index, status, best_score) values ($1,$2,$3,$4)
+       on conflict (enrollment_id, unit_index) do update set best_score = greatest(ai_unit_progress.best_score, $4),
+         status = case when ai_unit_progress.status = 'mastered' or $3 = 'mastered' then 'mastered' else 'learning' end, updated_at = now()`,
+      [z.enrollment_id, z.unit_index, passed ? 'mastered' : 'learning', score]);
+    const course = COURSE_BY_ID[z.course_id];
+    const mastered = await masteredCount(z.enrollment_id);
+    res.json({ score, passed, results: res2, course_done: mastered >= course.units.length, next_unit: passed && z.unit_index + 1 < course.units.length ? z.unit_index + 1 : null });
+  }));
+
+  // ---------------------------------------------------------------- Subscribing with Pi (one payment for the whole period)
+  app.post(`${P}/enrollments/:id/subscribe`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const { e } = await loadEnrollment(req);
+    const plan = PLAN_BY_ID[req.body && req.body.planId];
+    if (!plan) throw bad('plan_invalid');
+    const r = await q('insert into ai_subscriptions (enrollment_id, user_id, plan_id, price_pi, days, daily_cap) values ($1,$2,$3,$4,$5,$6) returning id',
+      [e.id, req.user.id, plan.id, plan.price_pi, plan.days, plan.daily_cap]);
+    res.status(201).json({ subscription: { id: r.rows[0].id, plan_id: plan.id, price_pi: plan.price_pi, days: plan.days } });
+  }));
+
+  function checkSubPayment(p, sub, user) {
+    if (!p || p.user_uid !== user.pi_uid) throw new HttpError(403, 'payment_user_mismatch');
+    if (!p.metadata || p.metadata.subscriptionId !== sub.id) throw new HttpError(409, 'payment_booking_mismatch');
+    if (!sameAmount(p.amount, sub.price_pi)) throw new HttpError(409, 'payment_amount_mismatch');
+    if (p.status && (p.status.cancelled || p.status.user_cancelled)) throw new HttpError(409, 'payment_cancelled');
+  }
+
+  app.post(`${P}/payments/approve`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const { paymentId, subscriptionId } = req.body || {};
+    if (typeof paymentId !== 'string' || !PAYMENT_ID_RE.test(paymentId)) throw bad('payment_invalid');
+    if (typeof subscriptionId !== 'string' || !UUID_RE.test(subscriptionId)) throw bad('subscription_invalid');
+    const sub = (await q('select * from ai_subscriptions where id = $1 and user_id = $2', [subscriptionId, req.user.id])).rows[0];
+    if (!sub) throw new HttpError(404, 'not_found');
+    if (sub.status !== 'pending') throw new HttpError(409, 'subscription_not_pending');
+    const p = await pi.getPayment(paymentId);
+    checkSubPayment(p, sub, req.user);
+    const bind = await q("update ai_subscriptions set pi_payment_id = $1 where id = $2 and status = 'pending' and (pi_payment_id is null or pi_payment_id = $1)", [paymentId, sub.id]);
+    if (!bind.rowCount) throw new HttpError(409, 'booking_already_has_payment');
+    if (!(p.status && p.status.developer_approved)) await pi.approve(paymentId);
+    res.json({ ok: true });
+  }));
+
+  async function finishSubscription(paymentId, user, clientTxid) {
+    const sub = (await q('select * from ai_subscriptions where pi_payment_id = $1 and user_id = $2', [paymentId, user.id])).rows[0];
+    if (!sub) throw new HttpError(404, 'not_found');
+    if (sub.status === 'paid') return { already: true };
+    const p = await pi.getPayment(paymentId);
+    checkSubPayment(p, sub, user);
+    if (!(p.status && p.status.developer_approved)) throw new HttpError(409, 'payment_not_approved');
+    const txid = (p.transaction && p.transaction.txid) || clientTxid;
+    if (typeof txid !== 'string' || !TXID_RE.test(txid)) throw bad('txid_invalid');
+    if (!(p.status && p.status.developer_completed)) await pi.complete(paymentId, txid);
+    // Renewal while still subscribed continues right after the current period.
+    const cur = await q("select max(ends_at) as e from ai_subscriptions where enrollment_id = $1 and status = 'paid'", [sub.enrollment_id]);
+    const startMs = Math.max(nowMs(), cur.rows[0].e ? new Date(cur.rows[0].e).getTime() : 0);
+    const starts = new Date(startMs); const ends = new Date(startMs + sub.days * DAY_MS);
+    const u = await q("update ai_subscriptions set status = 'paid', txid = $2, paid_at = now(), starts_at = $3, ends_at = $4 where id = $1 and status in ('pending','cancelled') returning id", [sub.id, txid, starts, ends]);
+    if (!u.rowCount) {
+      const again = await q('select status from ai_subscriptions where id = $1', [sub.id]);
+      if (again.rows[0] && again.rows[0].status === 'paid') return { already: true };
+      console.error('academy subscription not updated after Pi complete', sub.id);
+      throw new HttpError(409, 'payment_booking_not_updated');
+    }
+    return { already: false, enrollment_id: sub.enrollment_id, ends_at: ends.toISOString() };
+  }
+
+  app.post(`${P}/payments/complete`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const { paymentId, txid } = req.body || {};
+    if (typeof paymentId !== 'string' || !PAYMENT_ID_RE.test(paymentId)) throw bad('payment_invalid');
+    const r = await finishSubscription(paymentId, req.user, txid);
+    res.json({ ok: true, ...r });
+  }));
+
+  app.post(`${P}/payments/abandon`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const id = req.body && req.body.subscriptionId;
+    if (typeof id !== 'string' || !UUID_RE.test(id)) throw bad('subscription_invalid');
+    await q("update ai_subscriptions set status = 'cancelled' where id = $1 and user_id = $2 and status = 'pending' and txid is null", [id, req.user.id]);
+    res.json({ ok: true });
+  }));
+
+  // Called by the shared "incomplete payment" handler: returns null when the payment is not an Academy subscription.
+  async function handleIncomplete(paymentId, user, p) {
+    const r = await q('select id from ai_subscriptions where pi_payment_id = $1 and user_id = $2', [paymentId, user.id]);
+    if (!r.rows[0]) return null;
+    const approved = !!(p.status && p.status.developer_approved);
+    const done = !!(p.status && p.status.developer_completed);
+    const txid = p.transaction && p.transaction.txid;
+    if (txid && (approved || done)) { await finishSubscription(paymentId, user, txid); return { ok: true, resolved: 'completed' }; }
+    if (!(p.status && (p.status.cancelled || p.status.user_cancelled))) { try { await pi.cancel(paymentId); } catch { /* retried at next sign-in */ } }
+    await q("update ai_subscriptions set status = 'cancelled' where id = $1 and status = 'pending'", [r.rows[0].id]);
+    return { ok: true, resolved: 'cancelled' };
+  }
+
+  // ---------------------------------------------------------------- Admin: grant a subscription (testing, support)
+  app.post(`${P}/admin/grant`, requireAuth, requireAdmin, writeLimiter, ah(async (req, res) => {
+    const username = str(req.body && req.body.username, { min: 1, max: 60, field: 'username' });
+    const plan = PLAN_BY_ID[req.body && req.body.planId];
+    if (!plan) throw bad('plan_invalid');
+    if (!req.body || !COURSE_BY_ID[req.body.courseId]) throw bad('course_invalid');
+    const u = await q('select id from users where lower(username) = lower($1) and pi_uid not like $2', [username.replace(/^@/, ''), 'deleted-%']);
+    if (!u.rows[0]) throw new HttpError(404, 'not_found');
+    const en = await q("insert into ai_enrollments (user_id, course_id) values ($1,$2) on conflict (user_id, course_id) do update set course_id = excluded.course_id returning id", [u.rows[0].id, req.body.courseId]);
+    const now = new Date(); const ends = new Date(nowMs() + plan.days * DAY_MS);
+    await q("insert into ai_subscriptions (enrollment_id, user_id, plan_id, price_pi, days, daily_cap, status, paid_at, starts_at, ends_at) values ($1,$2,$3,$4,$5,$6,'paid',now(),$7,$8)",
+      [en.rows[0].id, u.rows[0].id, plan.id, plan.price_pi, plan.days, plan.daily_cap, now, ends]);
+    res.json({ ok: true, enrollment_id: en.rows[0].id });
+  }));
+
+  app.get(`${P}/admin/reports`, requireAuth, requireAdmin, ah(async (_req, res) => {
+    const r = await q(
+      `select rp.id, rp.note, rp.created_at, m.content, e.course_id, m.unit_index
+       from ai_reports rp join ai_messages m on m.id = rp.message_id join ai_enrollments e on e.id = m.enrollment_id
+       order by rp.id desc limit 100`);
+    res.json({ reports: r.rows });
+  }));
+
+  // Account deletion: remove all study data (messages, memory, quizzes, progress, reports, schedules, subscriptions).
+  async function purgeUser(userId) {
+    await q('delete from ai_reports where user_id = $1', [userId]);
+    await q('delete from ai_notifications where user_id = $1', [userId]);
+    await q('delete from ai_subscriptions where user_id = $1', [userId]);
+    await q('delete from ai_enrollments where user_id = $1', [userId]);
+  }
+
+  return { handleIncomplete, purgeUser, tick, idle: () => Promise.allSettled([...pending]) };
+}
+
+module.exports = { mountAcademy, PLANS, COST };

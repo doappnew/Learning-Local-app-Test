@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
 const path = require('path');
 const B = require('./booking');
+const { mountAcademy } = require('./academy/routes');
 
 const CATEGORIES = [
   'Languages', 'Math & Science', 'Technology & Coding', 'Business & Finance',
@@ -41,7 +42,7 @@ const sameAmount = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-6;
  * Builds the Express app. `db` needs query(text, params) -> { rows, rowCount }.
  * `pi` needs me/getPayment/approve/complete/cancel (see pi.js).
  */
-function createApp({ db, pi, config }) {
+function createApp({ db, pi, config, claude }) {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -55,6 +56,7 @@ function createApp({ db, pi, config }) {
   }));
   app.use(express.json({ limit: '128kb' }));
 
+  let academy = null; // set when the Academy routes are mounted (below)
   const q = (text, params) => db.query(text, params);
   const isAdmin = (user) => !!user && config.admins.includes(String(user.username).toLowerCase());
 
@@ -164,6 +166,7 @@ function createApp({ db, pi, config }) {
     await q('delete from availability where tutor_id = $1', [id]);
     await q('delete from favorites where user_id = $1 or tutor_id = $1', [id]);
     await q('delete from requests where user_id = $1', [id]);
+    await academy.purgeUser(id);
     await q(`update users set pi_uid = $2, username = $3, display_name = '', bio = '', skills = '', photo = null, city_id = null where id = $1`,
       [id, `deleted-${id}`, `deleted-${id.slice(0, 8)}`]);
     res.json({ ok: true });
@@ -739,6 +742,8 @@ function createApp({ db, pi, config }) {
     if (typeof id !== 'string' || !PAYMENT_ID_RE.test(id)) throw bad('payment_invalid');
     const p = await pi.getPayment(id);
     if (!p || p.user_uid !== req.user.pi_uid) throw new HttpError(403, 'payment_user_mismatch');
+    const academyResult = await academy.handleIncomplete(id, req.user, p);
+    if (academyResult) return res.json(academyResult);
     const approved = !!(p.status && p.status.developer_approved);
     const done = !!(p.status && p.status.developer_completed);
     const txid = p.transaction && p.transaction.txid;
@@ -817,6 +822,11 @@ function createApp({ db, pi, config }) {
     await audit(id, 'dispute_resolved', 'admin', `${outcome === 'refund' ? 'Learner refunded' : 'Teacher paid'}${note ? ': ' + note : ''}`);
     res.json({ ok: true });
   }));
+
+  // ---------- Academy (AI tutor) ----------
+  academy = mountAcademy({ app, q, requireAuth, writeLimiter, ah, HttpError, bad, str, num, pi, claude, isAdmin, UUID_RE, PAYMENT_ID_RE, TXID_RE, sameAmount });
+  app.academyIdle = academy.idle;
+  app.academyTick = academy.tick;
 
   // ---------- Pi domain verification + static site ----------
   app.get('/validation-key.txt', (_req, res) => {

@@ -1,0 +1,128 @@
+-- Learning Local Academy v2: per-course subscriptions paid in Pi (2 weeks / 1 month / 3 months),
+-- enrollments with learner profile, daily schedule + notifications, progress, memory, quizzes.
+-- Idempotent. The course catalog itself lives in code (server/academy/catalog.js).
+-- v1 (message packs) never held real data: its tables are dropped.
+drop table if exists ai_ledger cascade;
+drop table if exists ai_wallets cascade;
+drop table if exists ai_purchases cascade;
+
+create table if not exists ai_enrollments (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references users(id),
+  course_id   text not null,
+  lang        text not null default 'en' check (lang in ('en','fr')),
+  created_at  timestamptz not null default now(),
+  last_unit   int not null default 0,
+  unique (user_id, course_id)
+);
+alter table ai_enrollments add column if not exists level text not null default 'beginner';
+alter table ai_enrollments add column if not exists age int;
+alter table ai_enrollments add column if not exists goal text not null default '';
+alter table ai_enrollments add column if not exists tz text not null default 'UTC';
+alter table ai_enrollments add column if not exists sched_minutes int;
+alter table ai_enrollments add column if not exists next_due_at timestamptz;
+
+create table if not exists ai_subscriptions (
+  id             uuid primary key default gen_random_uuid(),
+  enrollment_id  uuid not null references ai_enrollments(id) on delete cascade,
+  user_id        uuid not null references users(id),
+  plan_id        text not null,
+  price_pi       numeric(14,7) not null check (price_pi > 0),
+  days           int not null check (days > 0),
+  daily_cap      int not null check (daily_cap > 0),
+  status         text not null default 'pending' check (status in ('pending','paid','cancelled')),
+  pi_payment_id  text unique,
+  txid           text,
+  created_at     timestamptz not null default now(),
+  paid_at        timestamptz,
+  starts_at      timestamptz,
+  ends_at        timestamptz
+);
+create index if not exists ai_subs_enroll_idx on ai_subscriptions (enrollment_id, status, ends_at desc);
+create index if not exists ai_subs_user_idx on ai_subscriptions (user_id, created_at desc);
+
+create table if not exists ai_usage (
+  enrollment_id  uuid not null references ai_enrollments(id) on delete cascade,
+  day            date not null,
+  used           int not null default 0 check (used >= 0),
+  primary key (enrollment_id, day)
+);
+
+create table if not exists ai_notifications (
+  id             bigserial primary key,
+  user_id        uuid not null references users(id),
+  enrollment_id  uuid not null references ai_enrollments(id) on delete cascade,
+  kind           text not null default 'lesson_time',
+  due_at         timestamptz not null,
+  read_at        timestamptz,
+  created_at     timestamptz not null default now(),
+  unique (enrollment_id, kind, due_at)
+);
+create index if not exists ai_notif_user_idx on ai_notifications (user_id, read_at, id desc);
+
+create table if not exists ai_unit_material (
+  course_id   text not null,
+  unit_index  int not null,
+  level       text not null check (level in ('beginner','intermediate','advanced')),
+  lang        text not null check (lang in ('en','fr')),
+  content     text not null,
+  created_at  timestamptz not null default now(),
+  primary key (course_id, unit_index, level, lang)
+);
+
+create table if not exists ai_unit_progress (
+  enrollment_id  uuid not null references ai_enrollments(id) on delete cascade,
+  unit_index     int not null check (unit_index >= 0),
+  status         text not null default 'learning' check (status in ('learning','mastered')),
+  best_score     int not null default 0,
+  updated_at     timestamptz not null default now(),
+  primary key (enrollment_id, unit_index)
+);
+
+create table if not exists ai_messages (
+  id             bigserial primary key,
+  enrollment_id  uuid not null references ai_enrollments(id) on delete cascade,
+  unit_index     int not null,
+  role           text not null check (role in ('user','assistant')),
+  content        text not null,
+  created_at     timestamptz not null default now()
+);
+create index if not exists ai_messages_idx on ai_messages (enrollment_id, unit_index, id);
+
+create table if not exists ai_memory (
+  enrollment_id  uuid primary key references ai_enrollments(id) on delete cascade,
+  summary        text not null default '',
+  turns_since    int not null default 0,
+  updated_at     timestamptz not null default now()
+);
+
+create table if not exists ai_quizzes (
+  id             uuid primary key default gen_random_uuid(),
+  enrollment_id  uuid not null references ai_enrollments(id) on delete cascade,
+  unit_index     int not null,
+  questions      jsonb not null,
+  answers        jsonb,
+  score          int,
+  created_at     timestamptz not null default now(),
+  submitted_at   timestamptz
+);
+
+create table if not exists ai_reports (
+  id          bigserial primary key,
+  user_id     uuid not null references users(id),
+  message_id  bigint not null references ai_messages(id) on delete cascade,
+  note        text not null default '' check (char_length(note) <= 500),
+  created_at  timestamptz not null default now()
+);
+
+alter table ai_enrollments   enable row level security;
+alter table ai_unit_progress enable row level security;
+alter table ai_messages      enable row level security;
+alter table ai_memory        enable row level security;
+alter table ai_quizzes       enable row level security;
+alter table ai_reports       enable row level security;
+
+alter table ai_subscriptions enable row level security;
+alter table ai_usage         enable row level security;
+alter table ai_notifications enable row level security;
+alter table ai_unit_material enable row level security;

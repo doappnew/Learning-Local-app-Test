@@ -2,6 +2,7 @@
 /* Extra translations for the v2 features (booking, profiles, geography, disputes). Merged by app.js. */
 window.LL_I18N_EXTRA = {
   en: {
+    nav_academy: 'Academy',
     why_title: 'Why Learning Local',
     why1_t: 'Learn close to home', why1_d: 'Find teachers in your city and meet in person or online.',
     why2_t: 'Pay in Pi, track every step', why2_d: 'Each lesson shows its status: pending, paid, confirmed, completed, teacher paid, cancelled or refunded.',
@@ -38,7 +39,6 @@ window.LL_I18N_EXTRA = {
     cancelled_refund: 'Cancelled. Refund queued:', slot_lost: 'The slot was taken while you paid. You will be refunded in full.',
     hours_left: 'Teacher has 24 h to confirm; otherwise you are refunded automatically.',
     featured_label: 'Local · Pi',
-    testnet_banner: 'TESTNET: test Pi, no real value',
     err_payment_booking_not_updated: 'Your payment was received but the booking could not be updated. Do not pay again: the team has been alerted and will fix it.',
     err_slot_unavailable: 'This slot was just taken. Please choose another one.', err_city_required: 'Choose a city for in-person lessons.',
     err_has_active_bookings: 'You still have bookings, refunds or payouts in progress. Finish them first.',
@@ -48,6 +48,7 @@ window.LL_I18N_EXTRA = {
     err_not_completed: 'You can review a lesson once it is completed.', err_slot_invalid: 'Please choose a time slot.', err_reason_length: 'Please describe the problem (5 to 800 characters).',
   },
   fr: {
+    nav_academy: 'Académie',
     why_title: 'Pourquoi Learning Local',
     why1_t: 'Apprenez près de chez vous', why1_d: 'Trouvez des professeurs dans votre ville, en personne ou en ligne.',
     why2_t: 'Payez en Pi, suivez chaque étape', why2_d: 'Chaque cours affiche son statut : en attente, payé, confirmé, terminé, professeur payé, annulé ou remboursé.',
@@ -84,7 +85,6 @@ window.LL_I18N_EXTRA = {
     cancelled_refund: 'Annulé. Remboursement en file :', slot_lost: "Le créneau a été pris pendant votre paiement. Vous serez remboursé en totalité.",
     hours_left: "Le professeur a 24 h pour confirmer ; sinon vous êtes remboursé automatiquement.",
     featured_label: 'Local · Pi',
-    testnet_banner: 'TESTNET : Pi de test, aucune valeur réelle',
     err_payment_booking_not_updated: "Votre paiement a été reçu, mais la réservation n'a pas pu être mise à jour. Ne payez pas une deuxième fois : l'équipe est prévenue et va corriger.",
     err_slot_unavailable: 'Ce créneau vient d\'être pris. Choisissez-en un autre.', err_city_required: 'Choisissez une ville pour les cours en personne.',
     err_has_active_bookings: 'Vous avez encore des réservations, remboursements ou paiements en cours. Terminez-les d\'abord.',

@@ -229,8 +229,6 @@
     const banner = $('#pi-banner');
     banner.hidden = isPiBrowser();
     banner.textContent = t('open_in_pi');
-    const tn = $('#testnet-banner');
-    if (tn) { tn.textContent = t('testnet_banner'); tn.hidden = state.network !== 'testnet'; document.body.classList.toggle('testnet', !tn.hidden); }
   }
 
   function startPayment(booking, title) {
@@ -317,8 +315,6 @@
 
   // ---------- Home hero: endless random slideshow ----------
   const HERO_IMAGES = ['/img/hero-1.jpg', '/img/hero-2.jpg', '/img/hero-3.jpg', '/img/hero-4.jpg', '/img/hero-5.jpg'];
-  // Focus point per image (the first one keeps the app logo in view on narrow phone screens).
-  const HERO_POS = ['82% 40%', '55% 30%', '50% 30%', '50% 35%', '50% 30%'];
   let heroTimer = null;
   function startHero() {
     if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
@@ -326,7 +322,7 @@
     if (!root) return;
     const slides = [...root.querySelectorAll('.slide')];
     const dots = [...root.querySelectorAll('.hero-dots i')];
-    slides.forEach((s, n) => { s.style.backgroundImage = `url(${HERO_IMAGES[n]})`; s.style.backgroundPosition = HERO_POS[n] || 'center'; });
+    slides.forEach((s, n) => { s.style.setProperty('--img', `url(${HERO_IMAGES[n]})`); });
     const shuffle = (arr) => { for (let n = arr.length - 1; n > 0; n--) { const r = Math.floor(Math.random() * (n + 1)); [arr[n], arr[r]] = [arr[r], arr[n]]; } return arr; };
     let queue = [];
     let current = -1;
@@ -367,6 +363,7 @@
             <div class="row"><a class="btn warm" href="#/browse">${esc(t('browse_lessons'))}</a><a class="btn alt" href="#/teach">${esc(t('start_teaching'))}</a></div>
           </div>
         </section>
+        ${window.LLAcademy ? window.LLAcademy.homeCard() : ''}
         <div class="section-head"><h2>${esc(t('why_title'))}</h2></div>
         <div class="why">${[['📍', 'why1'], ['π', 'why2'], ['🎓', 'why3'], ['🔒', 'why4']].map(([ic, k]) => `<div class="card"><div class="ic">${ic}</div><b>${esc(t(k + '_t'))}</b><p class="muted">${esc(t(k + '_d'))}</p></div>`).join('')}</div>
         <div class="section-head"><h2>${esc(t('categories'))}</h2></div>
@@ -871,6 +868,13 @@
     try { await api(`/admin/bookings/${encodeURIComponent(el.dataset.id)}/${tail}`, { method: 'POST', body: { txid: input ? input.value.trim() : '' } }); toast(t('marked')); pageAdmin(); } catch (e) { toast(errText(e), true); }
   }
 
+
+  // ---- Academy (AI tutor) plug-in: its own file adds routes, actions and a home card.
+  if (window.LLAcademy) {
+    window.LLAcademy.init({ api, view, loading, failed, toast, state, initPi, isPiBrowser, actions, openModal, closeModal, refresh: () => route() });
+    routes.push(...window.LLAcademy.routes());
+  }
+
   document.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-action]');
     if (el && actions[el.dataset.action]) { ev.preventDefault(); actions[el.dataset.action](el); return; }
@@ -956,6 +960,6 @@
     if (c && c.categories) state.categories = c.categories;
     if (c && c.cities) state.cities = c.cities;
     state.policy = c && c.policy;
-    if (c && c.network) { state.network = c.network; renderAuth(); }
+    if (c && c.network) state.network = c.network;
   }).catch(() => {}).finally(() => { restoreSession().finally(route); });
 })();

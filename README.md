@@ -10,7 +10,6 @@ This repository (`Learning-Local-app-Test`) is the Testnet copy of `Learning-Loc
 with **its own database** and **its own Pi app (Testnet) and API key**. It never shares a database, a key or a secret with the Mainnet version.
 
 ## What is different from the Mainnet version
-- A fixed banner is always shown at the top: **« TESTNET : Pi de test, aucune valeur réelle »** (English: “TESTNET: test Pi, no real value”).
 - `/api/config` returns a `network` field (`testnet` by default, set with `PI_NETWORK`).
 - `ALLOW_EARLY_COMPLETE=1` lets a learner confirm a lesson before its start time, so the full flow can be tested quickly. It is off by default.
 - After `complete` on the Pi side, if the booking cannot be marked as paid, the server no longer answers “ok” silently: it answers `already` when the booking is already paid, otherwise it logs the incident (booking id and status only, no secret) and returns the error `payment_booking_not_updated`.
@@ -26,6 +25,12 @@ with **its own database** and **its own Pi app (Testnet) and API key**. It never
 - Booking statuses: pending, paid, confirmed, completed, cancelled, refunded, disputed, with a timeline for both people.
 - Cancellation rules, disputes, admin queue for teacher payouts and learner refunds (manual), English and French.
 
+## Academy (AI tutor)
+- Courses taught by an AI tutor, paid once in Pi per course subscription (2 weeks, 1 month or 3 months).
+- Daily lesson time with reminders: a 60 s timer in `server/index.js` calls `app.academyTick()`; reminders are also created when the learner opens the app. Reminders while the app is closed are not guaranteed (Render free plan sleeps).
+- Without an AI key the catalog still works, but the AI tutor is disabled.
+- Database: `db/academy.sql` (idempotent). The Testnet database is already migrated; run it only on a brand-new database.
+
 ## Stack
 Node 22, Express, PostgreSQL, a front end without a build step in `public/`.
 
@@ -40,8 +45,12 @@ All values are entered **by you in Render** (never in the code). `.env.example` 
 | `PI_VALIDATION_KEY` | for domain check | Domain verification key of the Testnet app. Served at `/validation-key.txt`. |
 | `ADMIN_USERNAMES` | no | Comma-separated Pi usernames allowed to open the payments queue (`#/admin`). |
 | `CONTACT_PI_USERNAME` | no | Pi username shown as the contact. |
-| `PI_NETWORK` | no | `testnet` (default when empty). Shown in `/api/config` and drives the banner. |
+| `PI_NETWORK` | no | `testnet` (default when empty). Returned by `/api/config` (`network` field). |
 | `ALLOW_EARLY_COMPLETE` | no | `1` to allow confirming a lesson before its start time (tests only). Empty = off. |
+| `GEMINI_API_KEY` | for the Academy | Google AI Studio key for the AI tutor. Set this one **or** `ANTHROPIC_API_KEY`. |
+| `ANTHROPIC_API_KEY` | for the Academy | Anthropic Console key for the AI tutor (used when no Gemini key is set). |
+| `AI_PROVIDER` | no | `gemini` or `claude`. Default: `gemini` when `GEMINI_API_KEY` is set. |
+| `AI_MODEL` | no | Model name. Default: `gemini-2.5-flash` or `claude-sonnet-5-5`. |
 | `NODE_VERSION` | recommended | `22` on Render. |
 
 ## Run locally
@@ -54,7 +63,7 @@ npm test                  # API test groups against an in-memory Postgres and a 
 ```
 
 ## Deploy on Render (Testnet)
-1. **Database.** Create a new PostgreSQL database just for the Testnet (Render PostgreSQL or Supabase). Run `db/schema.sql` on it once (`psql "<connection string>" -f db/schema.sql`, or paste it in the SQL editor).
+1. **Database.** Create a new PostgreSQL database just for the Testnet (Render PostgreSQL or Supabase). Run `db/schema.sql`, then `db/academy.sql`, on it once (`psql "<connection string>" -f db/schema.sql`, or paste it in the SQL editor).
 2. **Pi Developer Portal.** In Pi Browser, open the Developer Portal and create (or open) the **Testnet** app. Note its API key and its domain verification key. Keep them to yourself.
 3. **Web service.** In Render: *New → Web Service*, connect the GitHub repository `doappnew/Learning-Local-app-Test`, branch `main`.
    - Runtime: Node

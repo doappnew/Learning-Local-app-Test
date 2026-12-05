@@ -2,6 +2,7 @@
 const { Pool } = require('pg');
 const { createApp } = require('./app');
 const { createPiClient } = require('./pi');
+const { createAiClient } = require('./academy/tutor');
 
 const required = ['DATABASE_URL', 'JWT_SECRET'];
 const missing = required.filter((k) => !process.env[k]);
@@ -22,8 +23,13 @@ const pool = new Pool({
 });
 pool.on('error', (e) => console.error('db pool error', e.message));
 
+const { provider, client: claude } = createAiClient(process.env);
+if (!claude.configured) console.warn('No AI key (GEMINI_API_KEY or ANTHROPIC_API_KEY): the Academy catalog works, but the AI teacher is disabled.');
+else console.log(`AI teacher engine: ${provider} / ${claude.model}`);
+
 const app = createApp({
   db: pool,
+  claude,
   pi: createPiClient({ apiKey: process.env.PI_API_KEY || '' }),
   config: {
     jwtSecret: process.env.JWT_SECRET,
@@ -42,3 +48,5 @@ const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => console.log(`Learning Local listening on ${port}`));
 // Time-based transitions also run lazily on reads; this timer just keeps queues fresh while the service is awake.
 setInterval(() => app.sweep().catch((e) => console.error('sweep failed', e.message)), 5 * 60_000).unref();
+// Lesson-time reminders for the Academy (also created lazily when a learner opens the app).
+setInterval(() => app.academyTick().catch((e) => console.error('academy tick failed', e.message)), 60_000).unref();

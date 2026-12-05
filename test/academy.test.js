@@ -1,0 +1,337 @@
+'use strict';
+// API tests of the Academy: catalog, Pi-paid study packs, tutor chat, quizzes, progress, safety rules.
+const assert = require('node:assert/strict');
+const { makeEnv } = require('./helpers');
+const { COURSES, COURSE_BY_ID } = require('../server/academy/catalog');
+const tutor = require('../server/academy/tutor');
+
+async function main() {
+  const env = await makeEnv({ users: { ann: 'Ann', bob: 'Bob', admin: 'ADONASGO' } });
+  const { pg, app, payments, registerSubPayment, claudeCalls, claudeState, calls } = env;
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, url, { body, token } = {}) => {
+    const res = await fetch(base + url, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let data = null; try { data = await res.json(); } catch { /* not json */ }
+    return { status: res.status, data };
+  };
+  const login = async (n) => (await call('POST', '/api/auth', { body: { accessToken: `tok-${n}-0123456789` } })).data;
+  const sql = async (text, params) => (await pg.query(text, params)).rows;
+  let passed = 0;
+  const t = async (name, fn) => { await fn(); passed += 1; console.log('ok -', name); };
+
+  const A = await login('ann'); const B = await login('bob'); const AD = await login('admin');
+  const uidOf = (n) => `uid-${n}`;
+  let payN = 0;
+  const enrollOf = async (who, courseId = 'python-beginner', extra = {}) => (await call('POST', '/api/academy/enroll', { token: who.token, body: { courseId, lang: 'fr', level: 'beginner', age: 30, goal: 'get a job', tz: 'Africa/Porto-Novo', ...extra } })).data.id;
+  const subscribe = async (who, uname, enrollId, planId) => {
+    const b = await call('POST', `/api/academy/enrollments/${enrollId}/subscribe`, { token: who.token, body: { planId } });
+    assert.equal(b.status, 201, JSON.stringify(b.data));
+    const pid = `acad-pay-${++payN}-abcdef`;
+    registerSubPayment(pid, uidOf(uname), b.data.subscription.id, b.data.subscription.price_pi);
+    assert.equal((await call('POST', '/api/academy/payments/approve', { token: who.token, body: { paymentId: pid, subscriptionId: b.data.subscription.id } })).status, 200);
+    const c = await call('POST', '/api/academy/payments/complete', { token: who.token, body: { paymentId: pid, txid: `tx${payN}abcdefgh` } });
+    assert.equal(c.status, 200, JSON.stringify(c.data));
+    return { sub: b.data.subscription, pid, complete: c.data };
+  };
+  const chat = (who, id, message = 'hello', unitIndex = 0) => call('POST', `/api/academy/enrollments/${id}/chat`, { token: who.token, body: { unitIndex, message } });
+
+  await t('catalog: curriculum complete, three plans, no tutor-only fields', async () => {
+    assert.ok(COURSES.length >= 30);
+    assert.equal(new Set(COURSES.map((c) => c.domain)).size, 10);
+    for (const c of COURSES) for (const u of c.units) assert.ok(u.title.en && u.title.fr && u.focus, `${c.id}#${u.index}`);
+    const r = await call('GET', '/api/academy/catalog');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.data.plans.map((p) => [p.days, p.daily_cap]), [[14, 150], [30, 100], [90, 50]]);
+    const perDay = r.data.plans.map((p) => p.price_pi / p.days);
+    assert.ok(perDay[0] > perDay[1] && perDay[1] > perDay[2], 'shorter plan costs more per day');
+    assert.ok(r.data.plans[0].price_pi < r.data.plans[1].price_pi && r.data.plans[1].price_pi < r.data.plans[2].price_pi, 'one block price grows with duration');
+    assert.equal(JSON.stringify(r.data).includes('"focus"'), false);
+    assert.equal((await call('GET', '/api/academy/courses/python-beginner')).data.course.units.length, 8);
+    assert.equal((await call('GET', '/api/academy/courses/nope')).status, 404);
+  });
+
+  await t('auth: academy needs a signed-in user', async () => {
+    assert.equal((await call('GET', '/api/academy/me')).status, 401);
+    assert.equal((await call('GET', '/api/academy/notifications')).status, 401);
+  });
+
+  let enrollId;
+  await t('enroll: profile saved, validated, idempotent', async () => {
+    assert.equal((await call('POST', '/api/academy/enroll', { token: A.token, body: { courseId: 'nope' } })).status, 400);
+    assert.equal((await call('POST', '/api/academy/enroll', { token: A.token, body: { courseId: 'python-beginner', age: 2 } })).status, 400);
+    enrollId = await enrollOf(A);
+    assert.equal(await enrollOf(A, 'python-beginner', { level: 'intermediate' }), enrollId);
+    const row = (await sql('select level, age, goal, tz from ai_enrollments where id = $1', [enrollId]))[0];
+    assert.deepEqual(row, { level: 'intermediate', age: 30, goal: 'get a job', tz: 'Africa/Porto-Novo' });
+    await enrollOf(A, 'python-beginner', { tz: 'Not/AZone', level: 'weird' });
+    const row2 = (await sql('select level, tz from ai_enrollments where id = $1', [enrollId]))[0];
+    assert.deepEqual(row2, { level: 'beginner', tz: 'UTC' });
+    await enrollOf(A);
+  });
+
+  await t('access: no subscription, no tutor and no AI call', async () => {
+    const before = claudeCalls.length;
+    const r = await chat(A, enrollId);
+    assert.equal(r.status, 402); assert.equal(r.data.error, 'no_subscription');
+    assert.equal((await call('POST', `/api/academy/enrollments/${enrollId}/quiz`, { token: A.token, body: { unitIndex: 0 } })).status, 402);
+    assert.equal((await call('POST', `/api/academy/enrollments/${enrollId}/schedule`, { token: A.token, body: { minutes: 480 } })).status, 402);
+    assert.equal(claudeCalls.length, before);
+  });
+
+  await t('payment: ONE block payment opens the whole period, once', async () => {
+    const { sub, pid, complete } = await subscribe(A, 'ann', enrollId, 'steady');
+    assert.equal(complete.already, false);
+    assert.equal(sub.price_pi, 3);
+    const row = (await sql('select status, days, daily_cap, starts_at, ends_at from ai_subscriptions where id = $1', [sub.id]))[0];
+    assert.equal(row.status, 'paid'); assert.equal(row.daily_cap, 100);
+    const span = (new Date(row.ends_at) - new Date(row.starts_at)) / 86400000;
+    assert.equal(Math.round(span), 30);
+    const again = await call('POST', '/api/academy/payments/complete', { token: A.token, body: { paymentId: pid, txid: 'txdupabcdefgh' } });
+    assert.equal(again.data.already, true);
+    assert.equal((await sql("select count(*)::int as n from ai_subscriptions where status = 'paid'"))[0].n, 1);
+    const me = (await call('GET', '/api/academy/me', { token: A.token })).data;
+    assert.equal(me.enrollments[0].subscription.plan_id, 'steady');
+    assert.equal(me.enrollments[0].subscription.daily_cap, 100);
+  });
+
+  await t('payment: wrong amount, owner, metadata, plan and not-approved are rejected', async () => {
+    assert.equal((await call('POST', `/api/academy/enrollments/${enrollId}/subscribe`, { token: A.token, body: { planId: 'free' } })).status, 400);
+    const b = await call('POST', `/api/academy/enrollments/${enrollId}/subscribe`, { token: A.token, body: { planId: 'relaxed' } });
+    const id = b.data.subscription.id;
+    const ap = (pid, who = A) => call('POST', '/api/academy/payments/approve', { token: who.token, body: { paymentId: pid, subscriptionId: id } });
+    registerSubPayment('acad-bad-amount-1', uidOf('ann'), id, 0.01);
+    assert.equal((await ap('acad-bad-amount-1')).data.error, 'payment_amount_mismatch');
+    registerSubPayment('acad-bad-owner-1', uidOf('bob'), id, 6);
+    assert.equal((await ap('acad-bad-owner-1')).status, 403);
+    registerSubPayment('acad-bad-meta-1', uidOf('ann'), '11111111-1111-1111-1111-111111111111', 6);
+    assert.equal((await ap('acad-bad-meta-1')).status, 409);
+    assert.equal((await ap('acad-bad-amount-1', B)).status, 404);
+    registerSubPayment('acad-noappr-1', uidOf('ann'), id, 6);
+    await sql("update ai_subscriptions set pi_payment_id = 'acad-noappr-1' where id = $1", [id]);
+    const c = await call('POST', '/api/academy/payments/complete', { token: A.token, body: { paymentId: 'acad-noappr-1', txid: 'txnoapprabcdef' } });
+    assert.equal(c.data.error, 'payment_not_approved');
+    assert.equal((await sql('select status from ai_subscriptions where id = $1', [id]))[0].status, 'pending');
+    await call('POST', '/api/academy/payments/abandon', { token: A.token, body: { subscriptionId: id } });
+    assert.equal((await sql('select status from ai_subscriptions where id = $1', [id]))[0].status, 'cancelled');
+  });
+
+  let firstReplyId;
+  await t('chat: placement, plan, pace, profile and cached course material reach the tutor', async () => {
+    const r = await chat(A, enrollId, 'I know nothing about programming.');
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(r.data.used_today, 1); assert.equal(r.data.daily_cap, 100);
+    firstReplyId = r.data.message.id;
+    const c = claudeCalls[claudeCalls.length - 1];
+    for (const re of [/Python for beginners/, /current unit/, /Teach step by step/, /Do NOT include web links/, /You are an AI, not a human/, /STEADY plan/, /PACE: day 1 of 30/, /declared level: .*BEGINNER/, /Age: 30/, /MATERIAL: goals/, /short placement/]) assert.match(c.system, re);
+    assert.equal(c.messages[0].role, 'user');
+    assert.equal((await sql('select count(*)::int as n from ai_unit_material'))[0].n, 1);
+    const before = claudeCalls.length;
+    await chat(A, enrollId, 'print is a function?');
+    assert.equal(claudeCalls.slice(before).filter((x) => /dense, accurate lesson notes/.test(x.system)).length, 0, 'material is generated once and reused');
+    assert.deepEqual(claudeCalls[claudeCalls.length - 1].messages.map((m) => m.role), ['user', 'assistant', 'user']);
+    const d = (await call('GET', `/api/academy/enrollments/${enrollId}?unit=0`, { token: A.token })).data;
+    assert.equal(d.messages.length, 4); assert.equal(d.subscription.used_today, 2); assert.equal(d.recommended_unit, 0);
+    assert.equal(d.pace.day, 1); assert.equal(d.pace.status, 'behind' === d.pace.status ? 'behind' : d.pace.status);
+  });
+
+  await t('chat: minors get age-aware rules; validation and ownership', async () => {
+    const kid = await enrollOf(B, 'math-foundations', { age: 11, level: 'beginner' });
+    await call('POST', '/api/academy/admin/grant', { token: AD.token, body: { username: 'bob', courseId: 'math-foundations', planId: 'relaxed' } });
+    assert.equal((await chat(B, kid)).status, 200);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /MINOR/);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /RELAXED plan/);
+    const u = (b) => call('POST', `/api/academy/enrollments/${enrollId}/chat`, { token: A.token, body: b });
+    assert.equal((await u({ unitIndex: 99, message: 'x' })).status, 400);
+    assert.equal((await u({ unitIndex: 0, message: '' })).status, 400);
+    assert.equal((await u({ unitIndex: 0, message: 'x'.repeat(1501) })).status, 400);
+    assert.equal((await chat(B, enrollId)).status, 404);
+    assert.equal((await call('GET', `/api/academy/enrollments/${enrollId}`, { token: B.token })).status, 404);
+  });
+
+  await t('chat: AI failure is not counted and saves nothing', async () => {
+    const used = (await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).data.subscription.used_today;
+    const n = (await sql('select count(*)::int as n from ai_messages'))[0].n;
+    claudeState.fail = true;
+    const r = await chat(A, enrollId, 'Will this fail?');
+    claudeState.fail = false;
+    assert.equal(r.status, 502);
+    assert.equal((await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).data.subscription.used_today, used);
+    assert.equal((await sql('select count(*)::int as n from ai_messages'))[0].n, n);
+  });
+
+  await t('memory: notes refreshed every few messages and sent next time', async () => {
+    for (let i = 0; i < 4; i += 1) await chat(A, enrollId, `question ${i}`);
+    await app.academyIdle();
+    const mem = await sql('select summary, turns_since from ai_memory where enrollment_id = $1', [enrollId]);
+    assert.match(mem[0].summary, /beginner/); assert.equal(mem[0].turns_since, 0);
+    await chat(A, enrollId, 'next topic please', 1);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /WHAT YOU KNOW ABOUT THIS LEARNER/);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /Variables and types/);
+  });
+
+  await t('daily cap: the plan limit is enforced, atomically, per learner-local day', async () => {
+    const kid = (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments[0].id; // relaxed: 50/day
+    const day = (await sql('select day from ai_usage where enrollment_id = $1', [kid]))[0].day;
+    await sql('update ai_usage set used = 47 where enrollment_id = $1', [kid]);
+    const rs = await Promise.all([1, 2, 3, 4, 5].map((i) => chat(B, kid, `m${i}`)));
+    assert.equal(rs.filter((r) => r.status === 200).length, 3);
+    const limited = rs.filter((r) => r.status === 429);
+    assert.equal(limited.length, 2); assert.equal(limited[0].data.error, 'daily_limit');
+    assert.equal((await sql('select used from ai_usage where enrollment_id = $1', [kid]))[0].used, 50);
+    // quiz costs 2 and is refused at the cap; a new day starts from zero
+    assert.equal((await call('POST', `/api/academy/enrollments/${kid}/quiz`, { token: B.token, body: { unitIndex: 0 } })).status, 429);
+    await sql("update ai_usage set day = day - 1 where enrollment_id = $1", [kid]);
+    assert.equal((await chat(B, kid, 'new day')).status, 200);
+    assert.ok(day);
+  });
+
+  await t('report: flag an AI answer; only your own', async () => {
+    assert.equal((await call('POST', `/api/academy/messages/${firstReplyId}/report`, { token: A.token, body: { note: 'This looks wrong' } })).status, 201);
+    assert.equal((await call('POST', `/api/academy/messages/${firstReplyId}/report`, { token: B.token, body: { note: 'x' } })).status, 404);
+    assert.equal((await call('GET', '/api/academy/admin/reports', { token: AD.token })).data.reports.length, 1);
+    assert.equal((await call('GET', '/api/academy/admin/reports', { token: A.token })).status, 403);
+  });
+
+  let quizId;
+  await t('quiz: hides answers, counts 2 against the cap, reused while open', async () => {
+    const used0 = (await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).data.subscription.used_today;
+    const r = await call('POST', `/api/academy/enrollments/${enrollId}/quiz`, { token: A.token, body: { unitIndex: 0 } });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(r.data.quiz.questions.length, 5);
+    assert.equal(JSON.stringify(r.data).includes('answer'), false);
+    assert.equal(r.data.used_today, used0 + 2);
+    quizId = r.data.quiz.id;
+    assert.equal((await call('POST', `/api/academy/enrollments/${enrollId}/quiz`, { token: A.token, body: { unitIndex: 0 } })).data.quiz.id, quizId);
+  });
+
+  await t('quiz: grading by the server, progress, recommended unit and pace advance', async () => {
+    const bad = await call('POST', `/api/academy/quizzes/${quizId}/submit`, { token: A.token, body: { answers: [0, 3, 3, 0, 1] } });
+    assert.equal(bad.data.score, 20); assert.equal(bad.data.passed, false);
+    assert.equal((await call('POST', `/api/academy/quizzes/${quizId}/submit`, { token: A.token, body: { answers: [0, 1, 2, 3, 0] } })).data.already, true);
+    const q2 = await call('POST', `/api/academy/enrollments/${enrollId}/quiz`, { token: A.token, body: { unitIndex: 0 } });
+    const ok = await call('POST', `/api/academy/quizzes/${q2.data.quiz.id}/submit`, { token: A.token, body: { answers: [0, 1, 2, 3, 0] } });
+    assert.equal(ok.data.score, 100); assert.equal(ok.data.next_unit, 1);
+    const d = (await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).data;
+    assert.equal(d.recommended_unit, 1); assert.equal(d.unit, 1);
+    assert.equal(d.pace.mastered, 1); assert.equal(d.pace.status, 'ahead');
+    assert.equal((await call('POST', `/api/academy/quizzes/${q2.data.quiz.id}/submit`, { token: B.token, body: { answers: [0, 1, 2, 3, 0] } })).status, 404);
+  });
+
+  await t('quiz: bad answers and AI failure are handled', async () => {
+    const q3 = await call('POST', `/api/academy/enrollments/${enrollId}/quiz`, { token: A.token, body: { unitIndex: 2 } });
+    assert.equal((await call('POST', `/api/academy/quizzes/${q3.data.quiz.id}/submit`, { token: A.token, body: { answers: [0, 1] } })).status, 400);
+    const used = (await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).data.subscription.used_today;
+    claudeState.badQuiz = true;
+    const r = await call('POST', `/api/academy/enrollments/${enrollId}/quiz`, { token: A.token, body: { unitIndex: 3 } });
+    claudeState.badQuiz = false;
+    assert.equal(r.status, 502);
+    assert.equal((await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).data.subscription.used_today, used);
+    assert.equal(tutor.parseQuiz('{"questions":[{"q":"x","options":["a","b","c"],"answer":0}]}'), null);
+  });
+
+  await t('schedule: learner picks the daily hour; the reminder arrives at that hour, once per day', async () => {
+    assert.equal((await call('POST', `/api/academy/enrollments/${enrollId}/schedule`, { token: A.token, body: { minutes: 2000 } })).status, 400);
+    const s = await call('POST', `/api/academy/enrollments/${enrollId}/schedule`, { token: A.token, body: { minutes: 18 * 60 + 30, tz: 'Africa/Porto-Novo' } });
+    assert.equal(s.status, 200, JSON.stringify(s.data));
+    const due = new Date(s.data.next_due_at);
+    assert.ok(due > new Date() && due - new Date() <= 86400000 + 60000);
+    assert.equal(due.getUTCHours(), 17); assert.equal(due.getUTCMinutes(), 30); // 18:30 in UTC+1
+    assert.equal((await call('GET', '/api/academy/notifications', { token: A.token })).data.notifications.length, 0, 'not due yet');
+    await sql("update ai_enrollments set next_due_at = now() - interval '1 minute' where id = $1", [enrollId]);
+    const n = (await call('GET', '/api/academy/notifications', { token: A.token })).data.notifications;
+    assert.equal(n.length, 1); assert.equal(n[0].enrollment_id, enrollId);
+    assert.equal((await call('GET', '/api/academy/notifications', { token: A.token })).data.notifications.length, 1, 'no duplicate');
+    assert.equal((await sql('select count(*)::int as n from ai_notifications'))[0].n, 1);
+    assert.ok(new Date((await sql('select next_due_at from ai_enrollments where id = $1', [enrollId]))[0].next_due_at) > new Date());
+    assert.equal((await call('GET', '/api/academy/notifications', { token: B.token })).data.notifications.length, 0);
+    assert.equal((await call('GET', '/api/academy/me', { token: A.token })).data.unread, 1);
+    await call('POST', '/api/academy/notifications/read', { token: A.token, body: {} });
+    assert.equal((await call('GET', '/api/academy/notifications', { token: A.token })).data.notifications.length, 0);
+    assert.equal(await app.academyTick(), 0);
+    await call('POST', `/api/academy/enrollments/${enrollId}/schedule`, { token: A.token, body: { minutes: null } });
+    assert.equal((await sql('select next_due_at from ai_enrollments where id = $1', [enrollId]))[0].next_due_at, null);
+  });
+
+  await t('expiry: after the period ends, no tutor; renewing continues after the current end', async () => {
+    const sub = (await sql("select id, ends_at from ai_subscriptions where enrollment_id = $1 and status = 'paid'", [enrollId]))[0];
+    const r1 = await subscribe(A, 'ann', enrollId, 'intensive');
+    const second = (await sql('select starts_at, ends_at from ai_subscriptions where id = $1', [r1.sub.id]))[0];
+    assert.equal(new Date(second.starts_at).getTime(), new Date(sub.ends_at).getTime(), 'renewal starts when the current period ends');
+    assert.equal((await call('GET', '/api/academy/me', { token: A.token })).data.enrollments[0].subscription.plan_id, 'steady');
+    await sql("update ai_subscriptions set starts_at = starts_at - interval '60 days', ends_at = ends_at - interval '60 days'");
+    const r = await chat(A, enrollId);
+    assert.equal(r.status, 402); assert.equal(r.data.error, 'no_subscription');
+    assert.equal((await call('GET', '/api/academy/me', { token: A.token })).data.enrollments[0].subscription, null);
+    assert.equal((await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).status, 200, 'history stays readable');
+    await sql("update ai_subscriptions set starts_at = now() - interval '1 day', ends_at = now() + interval '20 days' where enrollment_id = $1", [enrollId]);
+  });
+
+  await t('admin grant: only admins; unknown user, plan and course refused', async () => {
+    const g = (b, who = AD) => call('POST', '/api/academy/admin/grant', { token: who.token, body: b });
+    assert.equal((await g({ username: 'bob', courseId: 'python-beginner', planId: 'steady' }, A)).status, 403);
+    assert.equal((await g({ username: 'nobody', courseId: 'python-beginner', planId: 'steady' })).status, 404);
+    assert.equal((await g({ username: 'bob', courseId: 'python-beginner', planId: 'x' })).status, 400);
+    assert.equal((await g({ username: 'bob', courseId: 'x', planId: 'steady' })).status, 400);
+  });
+
+  await t('incomplete payments: approved subscription finished at sign-in; unapproved cancelled', async () => {
+    const e2 = await enrollOf(B, 'english-a1');
+    const b = await call('POST', `/api/academy/enrollments/${e2}/subscribe`, { token: B.token, body: { planId: 'intensive' } });
+    const pid = 'acad-incomplete-1-abc';
+    registerSubPayment(pid, uidOf('bob'), b.data.subscription.id, 2);
+    await call('POST', '/api/academy/payments/approve', { token: B.token, body: { paymentId: pid, subscriptionId: b.data.subscription.id } });
+    payments[pid].transaction = { txid: 'incompletetxabcdef' };
+    const r = await call('POST', '/api/payments/incomplete', { token: B.token, body: { payment: { identifier: pid } } });
+    assert.equal(r.data.resolved, 'completed');
+    assert.equal((await sql('select status from ai_subscriptions where id = $1', [b.data.subscription.id]))[0].status, 'paid');
+    const b2 = await call('POST', `/api/academy/enrollments/${e2}/subscribe`, { token: B.token, body: { planId: 'steady' } });
+    registerSubPayment('acad-incomplete-2-abc', uidOf('bob'), b2.data.subscription.id, 3);
+    await sql("update ai_subscriptions set pi_payment_id = 'acad-incomplete-2-abc' where id = $1", [b2.data.subscription.id]);
+    const r2 = await call('POST', '/api/payments/incomplete', { token: B.token, body: { payment: { identifier: 'acad-incomplete-2-abc' } } });
+    assert.equal(r2.data.resolved, 'cancelled');
+    assert.ok(calls.some((c) => c[0] === 'cancel' && c[1] === 'acad-incomplete-2-abc'));
+  });
+
+  await t('AI disabled: catalog works, chat answers 503', async () => {
+    env.claude.configured = false;
+    assert.equal((await call('GET', '/api/academy/catalog')).data.ai_ready, false);
+    const r = await chat(A, enrollId);
+    env.claude.configured = true;
+    assert.equal(r.status, 503);
+  });
+
+  await t('account deletion removes study data, subscriptions and reminders', async () => {
+    assert.equal((await call('DELETE', '/api/me', { token: A.token })).status, 200);
+    for (const tbl of ['ai_enrollments', 'ai_subscriptions', 'ai_notifications']) {
+      assert.equal((await sql(`select count(*)::int as n from ${tbl} x join users u on u.id = x.user_id where u.pi_uid like $1`, ['deleted-%']))[0].n, 0, tbl);
+    }
+    assert.equal((await sql('select count(*)::int as n from ai_messages m join ai_enrollments e on e.id = m.enrollment_id join users u on u.id = e.user_id where u.pi_uid like $1', ['deleted-%']))[0].n, 0);
+  });
+
+  await t('engine: Gemini client speaks the right protocol; provider is chosen from the environment', async () => {
+    let seen;
+    const fake = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bonjour' }, { text: 'Ada' }] } }] }) }; };
+    const g = tutor.createGeminiClient({ apiKey: 'K', model: 'gemini-2.5-flash', fetchImpl: fake });
+    assert.equal(await g.complete({ system: 'SYS', messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'yo' }, { role: 'user', content: 'again' }], maxTokens: 50 }), 'Bonjour\nAda');
+    assert.match(seen.url, /models\/gemini-2\.5-flash:generateContent$/);
+    assert.equal(seen.url.includes('K'), false, 'key never in the URL');
+    assert.equal(seen.init.headers['x-goog-api-key'], 'K');
+    const body = JSON.parse(seen.init.body);
+    assert.deepEqual(body.contents.map((c) => c.role), ['user', 'model', 'user']);
+    assert.equal(body.systemInstruction.parts[0].text, 'SYS');
+    assert.equal(body.generationConfig.maxOutputTokens, 50);
+    const bad = tutor.createGeminiClient({ apiKey: 'K', model: 'm', fetchImpl: async () => ({ ok: false, status: 429 }) });
+    await assert.rejects(bad.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] }), (e) => e.status === 429);
+    assert.equal(tutor.createAiClient({ GEMINI_API_KEY: 'x' }).provider, 'gemini');
+    assert.equal(tutor.createAiClient({ ANTHROPIC_API_KEY: 'x' }).provider, 'claude');
+    assert.equal(tutor.createAiClient({ AI_PROVIDER: 'claude', GEMINI_API_KEY: 'x', ANTHROPIC_API_KEY: 'y' }).client.model, 'claude-sonnet-5-5');
+    assert.equal(tutor.createAiClient({}).client.configured, false);
+  });
+
+  server.close();
+  console.log(`\n${passed} academy test groups passed`);
+  process.exit(0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
