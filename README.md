@@ -33,6 +33,14 @@ with **its own database** and **its own Pi app (Testnet) and API key**. It never
 - Without an AI key the catalog still works, but the AI tutor is disabled.
 - Database: `db/academy.sql` (idempotent). The Testnet database is already migrated; run it only on a brand-new database.
 
+## Testnet test module (5 Pioneers)
+- Active only when the network is `testnet` (the default of this repository when `PI_NETWORK` is empty). With `PI_NETWORK=mainnet` none of it exists (its routes answer 404).
+- Adds a "Test Testnet" card in the Me tab, a feedback form, and owner pages "Test des 5 Pionniers", "Testeurs" and payment incidents (`/admin/incidents`, with a recheck button).
+- Payment safety: Pi steps are logged with step name, status and error code only (never a key, token or txid); a payment completed on the Pi side whose activation failed is recorded as an incident and retried at the next sign-in; a subscription approved but never paid is cancelled after 30 minutes; subscribing answers `ai_not_configured` when no AI key is set.
+- Public health check: `GET /api/health` returns `ok`, `network`, `ai_ready`, `db` and `version`.
+- Tester guide: `docs/TESTEURS.md` (also shown in the app, "Guide" button).
+- **Database migration (run it yourself, once, on the Testnet database): `db/migration-v10-test-module.sql`** — creates `test_testers`, `test_feedback` and `ai_payment_incidents` (RLS on). It can be replayed.
+
 ## Stack
 Node 22, Express, PostgreSQL, a front end without a build step in `public/`.
 
@@ -50,10 +58,12 @@ All values are entered **by you in Render** (never in the code). `.env.example` 
 | `PI_NETWORK` | no | `testnet` (default when empty). Returned by `/api/config` (`network` field). |
 | `ALLOW_EARLY_COMPLETE` | no | `1` to allow confirming a lesson before its start time (tests only). Empty = off. |
 | `GEMINI_API_KEY` | for the Academy | Google AI Studio key for the AI tutor. Set this one **or** `ANTHROPIC_API_KEY`. |
+| `GEMINI_API_KEYS` | no | Several Gemini keys, comma separated (each from its own Google AI Studio project). `GEMINI_API_KEY` is added to the list. A key that answers 429 is set aside for 5 minutes and the request goes to the next key. Keys are never logged. |
 | `ANTHROPIC_API_KEY` | for the Academy | Anthropic Console key for the AI tutor (used when no Gemini key is set). |
 | `AI_PROVIDER` | no | `gemini` or `claude`. Default: `gemini` when `GEMINI_API_KEY` is set. |
 | `AI_MODEL` | no | Model name. Default: `gemini-3.5-flash` (falls back to `gemini-3.1-flash-lite`, then `gemini-2.5-flash`, on 404) or `claude-sonnet-5-5`. |
 | `AI_TTS_MODEL` | no | Gemini text-to-speech model used when the phone has no voice for the Listen button. Default: tries `gemini-3.8-flash-lite-tts`, `gemini-3.8-flash-tts`, `gemini-3.1-flash-tts-preview`. |
+| `APP_VERSION` | no | Version shown by `/api/health` and the test module. Default: the `package.json` version. |
 | `NODE_VERSION` | recommended | `22` on Render. |
 
 ## Run locally

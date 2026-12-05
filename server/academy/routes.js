@@ -2,6 +2,7 @@
 const { COURSES, COURSE_BY_ID, DOMAINS, publicCourse, voiceFor } = require('./catalog');
 const { zonedToUtc, localParts } = require('../booking');
 const tutor = require('./tutor');
+const metrics = require('./metrics');
 
 // Course subscriptions: ONE payment in Pi for the whole period. Prices are for the Testnet and easy to change here.
 // The same course is spread over the period: the shorter the plan, the denser and the dearer per day.
@@ -51,6 +52,9 @@ function mountAcademy(ctx) {
 
   const DAY_MS = 86400_000;
   const nowMs = () => Date.now();
+  // payment log lines carry a step name, a status and a Pi error code only (never a key, token or payment content)
+  const payLog = (action, status, code) => console.log(`academy-pay ${action} ${status} ${code || '-'}`);
+  const piStep = async (action, fn) => { try { const r = await fn(); payLog(action, 'ok', '-'); return r; } catch (e) { payLog(action, 'error', (e && (e.code || e.status)) || 'unknown'); throw e; } };
 
   // ---- subscriptions & daily cap
   const activeSub = async (enrollmentId, at = new Date()) => (await q(
@@ -135,6 +139,7 @@ function mountAcademy(ctx) {
 
   // Creates "lesson time" notifications for every due schedule. Safe to call often and from several instances.
   async function tick() {
+    await expirePending();
     const due = (await q("select id, user_id, tz, sched_minutes, sched_slots, next_due_at from ai_enrollments where sched_minutes is not null and next_due_at is not null and next_due_at <= now() limit 200")).rows;
     for (const e of due) {
       const sub = await activeSub(e.id, new Date());
@@ -174,6 +179,7 @@ function mountAcademy(ctx) {
 
   // ---------------------------------------------------------------- My academy
   app.get(`${P}/me`, requireAuth, ah(async (req, res) => {
+    await expirePending(req.user.id); await retryIncidents(req.user);
     const r = await q(
       `select e.id, e.course_id, e.lang, e.last_unit, e.created_at, e.tz, e.sched_minutes, e.sched_slots,
          (select count(*) from ai_unit_progress p where p.enrollment_id = e.id and p.status = 'mastered')::int as mastered
@@ -232,7 +238,7 @@ function mountAcademy(ctx) {
     res.json({
       enrollment: { id: e.id, lang: e.lang, level: e.level, age: e.age, goal: e.goal, tz: e.tz, sched_minutes: e.sched_minutes, sched_slots: e.sched_slots || null, next_due_at: e.next_due_at },
       attendance: sub ? await attendanceOf(e, sub) : null,
-      course: pub(course, true, st0), unit: unit.index, recommended_unit: recommended,
+      ai_ready: !!(claude && claude.configured), course: pub(course, true, st0), unit: unit.index, recommended_unit: recommended,
       progress: prog, messages: msgs.rows.reverse(), costs: COST, pass_percent: PASS_PERCENT, plans: planList(st0),
       subscription: subView(sub, sub ? await usedToday(e) : 0),
       pace: sub ? paceOf(e, sub, course, done.length) : null,
@@ -356,7 +362,7 @@ function mountAcademy(ctx) {
     try {
       const audio = await claude.speak(parts.join('\n'), { voice: voiceFor(teacherOf(course, st)) });
       res.set('content-type', 'audio/wav').set('cache-control', 'private, no-store').send(audio);
-    } catch (err) { console.error('academy tts failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : ''); ttsDaily.set(key, used); throw new HttpError(503, 'tts_unavailable'); }
+    } catch (err) { metrics.noteAiError(err); console.error('academy tts failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : ''); ttsDaily.set(key, used); throw new HttpError(503, 'tts_unavailable'); }
   }));
 
   // The learner speaks: the recording is turned into text, then sent to the teacher like a typed message (which is what counts
@@ -381,7 +387,7 @@ function mountAcademy(ctx) {
     try {
       const text = (await claude.transcribe({ audio, mime })).slice(0, 1500);
       res.json({ text });
-    } catch (err) { console.error('academy stt failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : ''); sttDaily.set(key, used); throw new HttpError(503, 'stt_unavailable'); }
+    } catch (err) { metrics.noteAiError(err); console.error('academy stt failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : ''); sttDaily.set(key, used); throw new HttpError(503, 'stt_unavailable'); }
   }));
 
   // ---------------------------------------------------------------- Tutor chat
@@ -429,7 +435,7 @@ function mountAcademy(ctx) {
       if (userMsgId) await q('delete from ai_messages where id = $1', [userMsgId]).catch(() => {});
       await refund(e, COST.chat);
       if (err instanceof HttpError) throw err;
-      console.error('academy chat failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : '');
+      metrics.noteAiError(err); console.error('academy chat failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : '');
       throw new HttpError(502, 'ai_unavailable');
     }
   }));
@@ -501,6 +507,7 @@ function mountAcademy(ctx) {
 
   // ---------------------------------------------------------------- Subscribing with Pi (one payment for the whole period)
   app.post(`${P}/enrollments/:id/subscribe`, requireAuth, writeLimiter, ah(async (req, res) => {
+    if (!claude || !claude.configured) throw new HttpError(503, 'ai_not_configured'); // never take a payment for a teacher that cannot answer
     const { e } = await loadEnrollment(req);
     const plan = (await getPlans()).find((p) => p.id === (req.body && req.body.planId));
     if (!plan) throw bad('plan_invalid');
@@ -527,9 +534,26 @@ function mountAcademy(ctx) {
     checkSubPayment(p, sub, req.user);
     const bind = await q("update ai_subscriptions set pi_payment_id = $1 where id = $2 and status = 'pending' and (pi_payment_id is null or pi_payment_id = $1)", [paymentId, sub.id]);
     if (!bind.rowCount) throw new HttpError(409, 'booking_already_has_payment');
-    if (!(p.status && p.status.developer_approved)) await pi.approve(paymentId);
+    if (!(p.status && p.status.developer_approved)) await piStep('approve', () => pi.approve(paymentId));
     res.json({ ok: true });
   }));
+
+  // ---- payment incident queue: money may have moved but the subscription was not activated
+  async function openIncident(userId, subscriptionId, paymentId, txid, kind, note) {
+    payLog('incident', kind, '-'); console.error(`academy-pay incident ${kind}`);
+    await q("insert into ai_payment_incidents (user_id, subscription_id, pi_payment_id, txid, kind, note) select $1,$2,$3,$4,$5,$6 where not exists (select 1 from ai_payment_incidents where subscription_id = $2 and kind = $5 and status = 'open')",
+      [userId, subscriptionId, paymentId, txid, kind, note]).catch(() => {});
+  }
+  // retried every time the learner comes back (GET /me)
+  async function retryIncidents(user) {
+    let open = [];
+    try { open = (await q("select id, subscription_id, pi_payment_id, txid from ai_payment_incidents where user_id = $1 and status = 'open' and kind = 'activation_failed' and pi_payment_id is not null limit 5", [user.id])).rows; } catch { return; } // table missing: nothing to retry
+    for (const inc of open) {
+      try { await finishSubscription(inc.pi_payment_id, user, inc.txid); await q("update ai_payment_incidents set status = 'resolved', note = 'activated on sign-in' where id = $1", [inc.id]); } catch { /* stays open for the owner */ }
+    }
+  }
+  // a pending subscription that never reached Pi (no payment id) is dropped after 30 minutes
+  const expirePending = (userId) => q("update ai_subscriptions set status = 'cancelled' where status = 'pending' and pi_payment_id is null and created_at < now() - interval '30 minutes'" + (userId ? ' and user_id = $1' : ''), userId ? [userId] : []).catch(() => {});
 
   async function finishSubscription(paymentId, user, clientTxid) {
     const sub = (await q('select * from ai_subscriptions where pi_payment_id = $1 and user_id = $2', [paymentId, user.id])).rows[0];
@@ -540,18 +564,22 @@ function mountAcademy(ctx) {
     if (!(p.status && p.status.developer_approved)) throw new HttpError(409, 'payment_not_approved');
     const txid = (p.transaction && p.transaction.txid) || clientTxid;
     if (typeof txid !== 'string' || !TXID_RE.test(txid)) throw bad('txid_invalid');
-    if (!(p.status && p.status.developer_completed)) await pi.complete(paymentId, txid);
+    if (!(p.status && p.status.developer_completed)) await piStep('complete', () => pi.complete(paymentId, txid));
     // Renewal while still subscribed continues right after the current period.
     const cur = await q("select max(ends_at) as e from ai_subscriptions where enrollment_id = $1 and status = 'paid'", [sub.enrollment_id]);
     const startMs = Math.max(nowMs(), cur.rows[0].e ? new Date(cur.rows[0].e).getTime() : 0);
     const starts = new Date(startMs); const ends = new Date(startMs + sub.days * DAY_MS);
-    const u = await q("update ai_subscriptions set status = 'paid', txid = $2, paid_at = now(), starts_at = $3, ends_at = $4 where id = $1 and status in ('pending','cancelled') returning id", [sub.id, txid, starts, ends]);
+    let u;
+    try {
+      u = await q("update ai_subscriptions set status = 'paid', txid = $2, paid_at = now(), starts_at = $3, ends_at = $4 where id = $1 and status in ('pending','cancelled') returning id", [sub.id, txid, starts, ends]);
+    } catch (dbErr) { await openIncident(user.id, sub.id, paymentId, txid, 'activation_failed', 'database error after Pi complete'); throw dbErr; }
     if (!u.rowCount) {
       const again = await q('select status from ai_subscriptions where id = $1', [sub.id]);
       if (again.rows[0] && again.rows[0].status === 'paid') return { already: true };
-      console.error('academy subscription not updated after Pi complete', sub.id);
+      await openIncident(user.id, sub.id, paymentId, txid, 'activation_failed', 'subscription not updated after Pi complete');
       throw new HttpError(409, 'payment_booking_not_updated');
     }
+    await q("update ai_payment_incidents set status = 'resolved', note = 'activated' where subscription_id = $1 and status = 'open'", [sub.id]).catch(() => {});
     return { already: false, enrollment_id: sub.enrollment_id, ends_at: ends.toISOString() };
   }
 
@@ -577,10 +605,37 @@ function mountAcademy(ctx) {
     const done = !!(p.status && p.status.developer_completed);
     const txid = p.transaction && p.transaction.txid;
     if (txid && (approved || done)) { await finishSubscription(paymentId, user, txid); return { ok: true, resolved: 'completed' }; }
-    if (!(p.status && (p.status.cancelled || p.status.user_cancelled))) { try { await pi.cancel(paymentId); } catch { /* retried at next sign-in */ } }
+    if (!(p.status && (p.status.cancelled || p.status.user_cancelled))) { try { await piStep('cancel', () => pi.cancel(paymentId)); } catch { /* retried at next sign-in */ } }
     await q("update ai_subscriptions set status = 'cancelled' where id = $1 and status = 'pending'", [r.rows[0].id]);
     return { ok: true, resolved: 'cancelled' };
   }
+
+  // ---------------------------------------------------------------- Admin: payment incidents
+  app.get(`${P}/admin/incidents`, requireAuth, requireAdmin, ah(async (_req, res) => {
+    const r = await q(`select i.id, i.kind, i.status, i.note, i.created_at, i.pi_payment_id, i.txid, u.username, s.plan_id, s.price_pi
+      from ai_payment_incidents i join users u on u.id = i.user_id left join ai_subscriptions s on s.id = i.subscription_id order by (i.status = 'open') desc, i.created_at desc limit 100`);
+    res.json({ incidents: r.rows });
+  }));
+  app.post(`${P}/admin/incidents/:id/recheck`, requireAuth, requireAdmin, writeLimiter, ah(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) throw new HttpError(404, 'not_found');
+    const inc = (await q('select * from ai_payment_incidents where id = $1', [req.params.id])).rows[0];
+    if (!inc) throw new HttpError(404, 'not_found');
+    if (inc.status !== 'open') return res.json({ ok: true, status: inc.status });
+    if (!inc.pi_payment_id) throw bad('payment_invalid');
+    const user = (await q('select id, pi_uid, username from users where id = $1', [inc.user_id])).rows[0];
+    const p = await pi.getPayment(inc.pi_payment_id);
+    const cancelled = !!(p.status && (p.status.cancelled || p.status.user_cancelled));
+    const txid = (p.transaction && p.transaction.txid) || inc.txid;
+    let status = 'open'; let note = 'payment still not final on Pi';
+    if (cancelled) {
+      await q("update ai_subscriptions set status = 'cancelled' where id = $1 and status = 'pending'", [inc.subscription_id]);
+      status = 'cancelled'; note = 'payment cancelled on Pi';
+    } else if (txid && p.status && (p.status.developer_approved || p.status.developer_completed)) {
+      await finishSubscription(inc.pi_payment_id, user, txid); status = 'resolved'; note = 'activated by the owner';
+    }
+    await q('update ai_payment_incidents set status = $2, note = $3 where id = $1', [inc.id, status, note]);
+    res.json({ ok: true, status });
+  }));
 
   // ---------------------------------------------------------------- Admin: grant a subscription (testing, support)
   app.post(`${P}/admin/grant`, requireAuth, requireAdmin, writeLimiter, ah(async (req, res) => {
@@ -686,6 +741,8 @@ function mountAcademy(ctx) {
   async function purgeUser(userId) {
     await q('delete from ai_reports where user_id = $1', [userId]);
     await q('delete from ai_notifications where user_id = $1', [userId]);
+    await q('delete from test_feedback where user_id = $1', [userId]).catch(() => {}); // table may not exist (Mainnet)
+    await q('delete from ai_payment_incidents where user_id = $1', [userId]).catch(() => {});
     await q('delete from ai_subscriptions where user_id = $1', [userId]);
     await q('delete from ai_enrollments where user_id = $1', [userId]);
   }

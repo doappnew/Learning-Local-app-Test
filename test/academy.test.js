@@ -549,6 +549,23 @@ async function main() {
     assert.equal(tutor.createAiClient({ GEMINI_API_KEY: 'x' }).client.model, 'gemini-3.5-flash');
   });
 
+  await t('engine: several Gemini keys - a 429 moves to the next key, the limited key rests, one key still works', async () => {
+    const used = []; const okRes = { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'fine' }] } }] }) };
+    const fake = async (_url, init) => { const k = init.headers['x-goog-api-key']; used.push(k); return k === 'KEY-A' ? { ok: false, status: 429 } : okRes; };
+    const g = tutor.createGeminiClient({ apiKeys: ['KEY-A', 'KEY-B', 'KEY-A', ' '], model: 'm1', fetchImpl: fake });
+    assert.equal(g.configured, true); assert.equal(g.keyCount, 2, 'duplicates and blanks ignored');
+    const ask = () => g.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] });
+    assert.equal(await ask(), 'fine'); assert.deepEqual(used, ['KEY-A', 'KEY-B']);
+    used.length = 0; assert.equal(await ask(), 'fine'); assert.deepEqual(used, ['KEY-B'], 'the limited key is set aside for a while');
+    const c = tutor.createAiClient({ GEMINI_API_KEYS: 'K1, K2', GEMINI_API_KEY: 'K1' }).client;
+    assert.equal(c.keyCount, 2); assert.equal(c.configured, true);
+    assert.equal(tutor.createAiClient({ GEMINI_API_KEY: 'only' }).client.keyCount, 1);
+    assert.equal(tutor.createAiClient({ GEMINI_API_KEYS: 'a,b' }).provider, 'gemini');
+    assert.equal(tutor.createAiClient({}).client.configured, false);
+    const all = tutor.createGeminiClient({ apiKeys: ['X', 'Y'], model: 'm1', fetchImpl: async () => ({ ok: false, status: 429 }) });
+    await assert.rejects(all.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] }), (e) => e.status === 429);
+  });
+
   server.close();
   console.log(`\n${passed} academy test groups passed`);
   process.exit(0);

@@ -62,7 +62,9 @@
 
         <details class="card"><summary><strong>6. Signalements (${rep.reports.length})</strong></summary>
           ${rep.reports.map((x) => `<div class="card"><div class="meta"><span>${esc(x.course_id)} · unité ${esc(x.unit_index + 1)}</span></div>
-            <p style="white-space:pre-wrap">${esc(x.note || '(sans note)')}</p><p class="muted" style="white-space:pre-wrap">${esc(String(x.content).slice(0, 600))}</p></div>`).join('') || '<p class="muted">Aucun signalement.</p>'}</details>`;
+            <p style="white-space:pre-wrap">${esc(x.note || '(sans note)')}</p><p class="muted" style="white-space:pre-wrap">${esc(String(x.content).slice(0, 600))}</p></div>`).join('') || '<p class="muted">Aucun signalement.</p>'}</details>
+        <div id="adm-test"></div>`;
+      if (window.LLTest) window.LLTest.mountAdmin(document.getElementById('adm-test'));
       document.querySelectorAll('[data-adm-img]').forEach((el) => el.addEventListener('change', () => uploadImage(el)));
     } catch { if (my === rid) C.failed(); }
   }

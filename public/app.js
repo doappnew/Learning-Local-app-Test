@@ -408,10 +408,12 @@
             ${state.user.admin ? `<a class="btn small alt" href="#/admin">${esc(t('admin'))}</a>` : ''}</div>`
           : `<p>${esc(t('members_only'))}</p><button class="btn" data-action="sign-in">${esc(t('sign_in'))}</button>`}
       </div>
+      ${state.user ? '<div id="tn-card"></div>' : ''}
       <div class="card"><label>${esc(t('language_label'))}</label>
         <div class="actions"><button class="chip ${state.lang === 'en' ? 'on' : ''}" data-action="set-lang" data-lang="en">English</button><button class="chip ${state.lang === 'fr' ? 'on' : ''}" data-action="set-lang" data-lang="fr">Français</button></div></div>
       <div class="card"><p><a href="#/about">${esc(t('about'))}</a></p><p><a href="/privacy.html">${esc(t('privacy'))}</a></p><p><a href="/terms.html">${esc(t('terms'))}</a></p></div>
       ${state.user ? `<div class="actions"><button class="btn small alt" data-action="sign-out">${esc(t('sign_out'))}</button><button class="btn small danger" data-action="delete-account">${esc(t('delete_account'))}</button></div>` : ''}`;
+    if (state.user && window.LLTest) window.LLTest.mountMe(document.getElementById('tn-card'));
   }
 
   function pageAbout() {
@@ -472,6 +474,7 @@
     routes.push(...window.LLAcademy.routes());
   }
   if (window.LLAdmin) window.LLAdmin.init({ api, view, loading, failed, toast, state, actions });
+  if (window.LLTest) window.LLTest.init({ api, toast, state, actions, openModal });
 
   document.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-action]');

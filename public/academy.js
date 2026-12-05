@@ -246,11 +246,12 @@
 
   const planName = (p) => tr('plan_' + p.id);
   const planLen = (p) => (p.days <= 14 ? tr('weeks2') : p.days <= 31 ? tr('month1') : tr('months3'));
-  function planCards(plans, enrollmentId) {
-    return `${periodsPicker(enrollmentId)}<div class="ac-plans">${plans.map((p) => `<div class="card ac-plan">
+  function planCards(plans, enrollmentId, aiReady) {
+    const off = aiReady === false;
+    return `${off ? `<div class="card"><p class="muted">${esc(tr('err_ai_not_configured'))}</p></div>` : ''}${periodsPicker(enrollmentId)}<div class="ac-plans">${plans.map((p) => `<div class="card ac-plan">
       <div class="lesson-top"><h3>${esc(planName(p))} · ${esc(planLen(p))}</h3><div class="price">${esc(fmtPi(p.price_pi))}</div></div>
       <p class="muted">${esc(tr('one_payment'))} · ${esc(p.daily_cap)} ${esc(tr('per_day'))} · ${esc(tr('about_day'))} ${esc(fmtPi(p.price_pi / p.days))} ${esc(tr('pi_day'))}</p>
-      <button class="btn block" data-action="ac-buy" data-plan="${esc(p.id)}" data-enrollment="${esc(enrollmentId)}">${esc(tr('pay_pi'))} ${esc(fmtPi(p.price_pi))}</button></div>`).join('')}</div>`;
+      <button class="btn block"${off ? ' disabled' : ''} data-action="ac-buy" data-plan="${esc(p.id)}" data-enrollment="${esc(enrollmentId)}">${esc(tr('pay_pi'))} ${esc(fmtPi(p.price_pi))}</button></div>`).join('')}</div>`;
   }
 
   // ---------------------------------------------------------------- Pi payment: one block payment for the whole plan
@@ -540,7 +541,7 @@
         <div class="meta"><span>🎓 ${esc(s.course.teacher || '')} · ${esc(tr('virtual_teacher'))}</span><span>${esc(mastered)}/${esc(s.course.units.length)} ${esc(tr('mastered'))}</span></div>
         <div class="ac-bar"><i style="width:${Math.round((mastered / s.course.units.length) * 100)}%"></i></div></section>
       ${active ? `<p class="ac-slim"><span>🗓️ <b>${esc(left)} ${esc(tr('days_left'))}</b> · ${esc(s.sub.used_today)}/${esc(s.sub.daily_cap)}</span><a href="#/academy/mine">${esc(s.enrollment.sched_slots ? tr('see_periods') : '⚠ ' + tr('set_periods'))}</a></p>`
-        : `<div class="card"><h3>${esc(tr('plans_t'))}</h3><p class="muted">${esc(tr('no_credits'))}</p><p class="hint">${esc(tr('plans_sub'))}</p></div>${planCards(s.plans, s.id)}`}
+        : `<div class="card"><h3>${esc(tr('plans_t'))}</h3><p class="muted">${esc(tr('no_credits'))}</p><p class="hint">${esc(tr('plans_sub'))}</p></div>${planCards(s.plans, s.id, s.ai_ready)}`}
       <div class="days ac-units">${s.course.units.map((x) => `<button class="chip${x.index === s.unit ? ' on' : ''}" data-action="ac-unit" data-unit="${x.index}" aria-label="${esc(tr('unit'))} ${esc(x.index + 1)}">${statusOf(s, x.index) === 'mastered' ? '✓ ' : ''}${esc(x.index + 1)}</button>`).join('')}</div>
       <div class="ac-chapter"><span class="ac-wave" aria-hidden="true"><i></i><i></i><i></i></span><div><small>${esc(tr('chapter_now'))} · ${esc(tr('unit'))} ${esc(s.unit + 1)}/${esc(s.course.units.length)}</small><h3 class="ac-unit-t">${esc(lg(u.title))}</h3></div></div>
       <p class="muted ac-goal">${esc(tr('unit_goal'))}${esc(s.passPercent || 70)}${esc(tr('unit_goal_end'))}${prog && prog.best_score ? ` · ${esc(tr('best_score'))}: ${esc(prog.best_score)}%` : ''}</p>

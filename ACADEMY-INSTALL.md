@@ -144,3 +144,21 @@ Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. i
 - Plans step: the learner picks the 3 daily periods in the same screen as the plan; they are kept in localStorage (ll_slots_<enrollment>) and saved right after payment completes (also applied on next My courses / room load).
 - My courses: per course, details with subscription, the 3 periods form, today status and lost days. GET /me now returns sched_slots and attendance.
 - No DB change, no payment/auth change.
+
+## v22 — Testnet test module for 5 Pioneers + payment safety (TESTNET ONLY)
+
+**Migration to run (replayable): `db/migration-v10-test-module.sql`** — creates `test_testers`, `test_feedback`, `ai_payment_incidents` (RLS on). Not needed on Mainnet: the test module does not exist there, and the code tolerates the tables being absent.
+
+- The module exists only when `PI_NETWORK=testnet` (routes `/api/test/*`, the "Test Testnet" card in the Me tab, owner sections 7-10). On Mainnet these routes answer 404 and the card never shows.
+- `GET /api/health` (public): `{ok, network, ai_ready, db, version}` — no secret.
+- Subscribing with the AI off answers `503 ai_not_configured` before any row is created; the "S'abonner/Pay" buttons are disabled with a message.
+- If Pi completes a payment but the subscription cannot be activated, a row is written in `ai_payment_incidents` and retried at the learner's next sign-in; the owner can press "Revérifier".
+- Pending subscriptions older than 30 minutes with no Pi payment id become `cancelled`.
+- Logs: `academy-pay approve|complete|cancel <ok|error> <code>` and `academy-pay incident <kind>` (no secret).
+- Tester guide: `docs/TESTEURS.md` (also shown in the app, "Guide" button).
+
+Render variables (Testnet) to fill yourself: `PI_NETWORK=testnet`, `GEMINI_API_KEY`, `AI_MODEL`, `ADMIN_USERNAMES`, `PI_API_KEY`, `DATABASE_URL`/Supabase keys, `JWT_SECRET`. Optional: `APP_VERSION`.
+
+## v23 — several Gemini keys
+
+Render variable `GEMINI_API_KEYS` = `key1,key2,key3` (comma separated; each key from its own Google AI Studio project). `GEMINI_API_KEY` still works and is added to the list. A key that answers 429 (quota) is set aside for 5 minutes and the same request goes to the next key. Keys are never logged. Also removes a duplicated copy of `createGeminiClient` in `server/academy/tutor.js` (the later copy was the one in use, so behaviour is unchanged).

@@ -6,6 +6,8 @@ const jwt = require('jsonwebtoken');
 const path = require('path');
 const B = require('./booking');
 const { mountAcademy } = require('./academy/routes');
+const { mountTestModule } = require('./academy/testmodule');
+const metrics = require('./academy/metrics');
 
 const CATEGORIES = [
   'Languages', 'Math & Science', 'Technology & Coding', 'Business & Finance',
@@ -82,7 +84,13 @@ function createApp({ db, pi, config, claude }) {
     next();
   });
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  const network = String(config.network || process.env.PI_NETWORK || 'mainnet').toLowerCase() === 'testnet' ? 'testnet' : 'mainnet';
+  const APP_VERSION = config.version || process.env.APP_VERSION || require('../package.json').version;
+  // public, no secret: only yes/no states
+  app.get('/api/health', ah(async (_req, res) => {
+    let dbOk = false; try { await q('select 1'); dbOk = true; } catch { /* reported as false */ }
+    res.json({ ok: dbOk, network, ai_ready: !!(claude && claude.configured), db: dbOk, version: APP_VERSION });
+  }));
 
   app.get('/api/config', ah(async (_req, res) => {
     const c = await q('select id, name, country from cities order by country, name');
@@ -826,6 +834,7 @@ function createApp({ db, pi, config, claude }) {
 
   // ---------- Academy (AI tutor) ----------
   academy = mountAcademy({ app, q, requireAuth, writeLimiter, ah, HttpError, bad, str, num, pi, claude, isAdmin, UUID_RE, PAYMENT_ID_RE, TXID_RE, sameAmount });
+  if (network === 'testnet') mountTestModule({ app, q, requireAuth, writeLimiter, ah, HttpError, bad, isAdmin, metrics, version: APP_VERSION });
   app.academyIdle = academy.idle;
   app.academyTick = academy.tick;
 

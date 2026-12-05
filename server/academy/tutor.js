@@ -113,11 +113,28 @@ function createClaudeClient({ apiKey, model, fetchImpl = fetch, timeoutMs = 60_0
 }
 
 // Google Gemini client (same interface as the Claude client). Key via x-goog-api-key header, never in the URL.
-function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = [], fetchImpl = fetch, timeoutMs = 60_000, callMs = 25_000 }) {
+function createGeminiClient({ apiKey, apiKeys, model, fallbackModels = [], ttsModels = [], fetchImpl = fetch, timeoutMs = 60_000, callMs = 25_000 }) {
+  // Several keys (each from its own Google project, so each has its own quota). A key that answers 429 is set aside
+  // for 5 minutes and the same request goes to the next key. Keys are only ever sent in the header, never logged.
+  const keys = [...new Set((apiKeys && apiKeys.length ? apiKeys : [apiKey]).map((k) => String(k || '').trim()).filter(Boolean))];
+  apiKey = keys[0] || '';
+  const coolUntil = new Map();
+  const kfetch = async (url, init) => {
+    const now = Date.now();
+    const live = keys.filter((k) => (coolUntil.get(k) || 0) <= now);
+    const order = live.length ? live : [...keys].sort((a, b) => (coolUntil.get(a) || 0) - (coolUntil.get(b) || 0)); // all cooling: try the one that recovers first
+    let res;
+    for (const k of order) {
+      res = await fetchImpl(url, { ...init, headers: { ...init.headers, 'x-goog-api-key': k } });
+      if (res.status !== 429) return res;
+      coolUntil.set(k, Date.now() + 5 * 60_000);
+    }
+    return res;
+  };
   const chain = [model, ...fallbackModels.filter((m) => m && m !== model)];
   let working = null; // remembers the first model that answered, so a 404 costs one extra call only once
   const call = async (m, { system, messages, maxTokens }, quick = true) => {
-    const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+    const res = await kfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
@@ -148,7 +165,7 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = []
     const preview = /preview/.test(m);
     const voiceConfig = preview ? { prebuiltVoiceConfig: { voiceName: voice } } : { voice };
     const part = preview ? { text: `Say this as ${STYLE}:\n${text}` } : { text, speech_metadata: { style: STYLE } };
-    const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+    const res = await kfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [part] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig } } }),
@@ -163,7 +180,8 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = []
     return buf.slice(0, 4).toString() === 'RIFF' ? buf : wav(buf);
   };
   return {
-    configured: !!apiKey,
+    configured: keys.length > 0,
+    keyCount: keys.length,
     model,
     async speak(text, { voice = 'Kore' } = {}) {
       if (!apiKey) { const e = new Error('ai_not_configured'); e.status = 503; throw e; }
@@ -182,7 +200,7 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = []
       let lastErr;
       for (const m of order) {
         try {
-          const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+          const res = await kfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
             body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Transcribe this short voice message exactly as spoken, in the language that is spoken. Output only the transcription, nothing else. If there is no intelligible speech, output nothing.' }, { inlineData: { mimeType: mime, data: Buffer.from(audio).toString('base64') } }] }], generationConfig: { maxOutputTokens: 500 } }),
@@ -220,8 +238,8 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = []
 
 // Picks the engine from the environment: AI_PROVIDER=gemini|claude, or whichever key is present (Gemini first).
 function createAiClient(env = process.env, fetchImpl = fetch) {
-  const provider = (env.AI_PROVIDER || (env.GEMINI_API_KEY ? 'gemini' : 'claude')).toLowerCase();
-  if (provider === 'gemini') return { provider, client: createGeminiClient({ apiKey: env.GEMINI_API_KEY || '', model: env.AI_MODEL || 'gemini-3.5-flash', fallbackModels: ['gemini-3.1-flash-lite', 'gemini-2.5-flash'], ttsModels: env.AI_TTS_MODEL ? [env.AI_TTS_MODEL] : [], fetchImpl }) };
+  const provider = (env.AI_PROVIDER || (env.GEMINI_API_KEY || env.GEMINI_API_KEYS ? 'gemini' : 'claude')).toLowerCase();
+  if (provider === 'gemini') return { provider, client: createGeminiClient({ apiKey: env.GEMINI_API_KEY || '', apiKeys: String(env.GEMINI_API_KEYS || '').split(/[,\s]+/).filter(Boolean).concat(env.GEMINI_API_KEY ? [env.GEMINI_API_KEY] : []), model: env.AI_MODEL || 'gemini-3.5-flash', fallbackModels: ['gemini-3.1-flash-lite', 'gemini-2.5-flash'], ttsModels: env.AI_TTS_MODEL ? [env.AI_TTS_MODEL] : [], fetchImpl }) };
   return { provider: 'claude', client: createClaudeClient({ apiKey: env.ANTHROPIC_API_KEY || '', model: env.AI_MODEL || 'claude-sonnet-5-5', fetchImpl }) };
 }
 
