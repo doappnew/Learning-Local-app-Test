@@ -113,3 +113,8 @@ Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. i
 
 ## v15 — Voice quota
 - Cause of audio stopping: Gemini TTS answered 429 (free quota) after the first pieces. Fix: server tries the next TTS model on 429/5xx; client sends ~1100-character requests (3x fewer), retries with 6/15/30 s waits and shows "voice busy" status.
+
+## v16 — Bright catalogue and all domain pictures
+- Bright blue-to-turquoise banner (.ac-hero, .ac-room-head), module tile grid (data-action ac-jump), domain banners with colour per field, level tags coloured.
+- public/img/modules: technology.jpg, trades.jpg, kids-school.jpg, other.jpg added (supplied pictures); the four old .svg files are removed. PHOTO set covers all 11 domains.
+- No server, database, payment or authentication change.

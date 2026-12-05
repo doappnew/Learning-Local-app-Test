@@ -127,12 +127,13 @@
     'Arts & Music': 'arts-music', 'Trades & Skills': 'trades', 'Exam Prep': 'exam-prep', 'Kids & School': 'kids-school',
     'Health & Wellness': 'health', 'Teaching & Mentoring': 'teaching', 'Other': 'other',
   };
-  const PHOTO = new Set(['languages', 'math-science', 'business', 'arts-music', 'exam-prep', 'health', 'teaching']); // supplied pictures; the others are drawn artwork
+  const PHOTO = new Set(['languages', 'math-science', 'technology', 'business', 'arts-music', 'trades', 'exam-prep', 'kids-school', 'health', 'teaching', 'other']); // all supplied pictures
   const domImg = (d) => {
     const k = DOMAIN_IMG[d] || 'other';
     const v = cache.catalog && cache.catalog.images && cache.catalog.images[k];
-    return v ? `/api/academy/domain-image/${k}?v=${v}` : `/img/modules/${k}.${PHOTO.has(k) ? 'jpg' : 'svg'}`;
+    return v ? `/api/academy/domain-image/${k}?v=${v}` : `/img/modules/${k}.jpg`;
   };
+  const DOM_COLOR = { 'Languages': '#0ea5e9', 'Math & Science': '#14b8a6', 'Technology & Coding': '#2563eb', 'Business & Finance': '#f59e0b', 'Arts & Music': '#ec4899', 'Trades & Skills': '#f97316', 'Exam Prep': '#0284c7', 'Kids & School': '#22c55e', 'Health & Wellness': '#10b981', 'Teaching & Mentoring': '#eab308', 'Other': '#64748b' };
   const DOMAIN_FR = {
     'Languages': 'Langues', 'Math & Science': 'Maths et sciences', 'Technology & Coding': 'Technologie et programmation',
     'Business & Finance': 'Commerce et finance', 'Arts & Music': 'Arts et musique', 'Trades & Skills': 'Métiers et savoir-faire',
@@ -231,7 +232,7 @@
       <ul class="module-list">${d.courses.map((c) => `<li><a href="#/academy/course/${esc(c.id)}">${esc(lg(c.title))}</a></li>`).join('')}</ul></div></article>`;
   }
   const courseRow = (c) => `<a class="course-row" href="#/academy/course/${esc(c.id)}" data-search="${esc((c.title.en + ' ' + c.title.fr + ' ' + c.summary.en + ' ' + c.summary.fr + ' ' + c.domain + ' ' + (DOMAIN_FR[c.domain] || '')).toLowerCase())}">
-    <div><b>${esc(lg(c.title))}</b><span class="muted">${esc(lg(c.summary))}</span></div><div class="row-meta"><span class="tag">${esc(levelName(c.level))}</span><small>${esc(c.unit_count)} ${esc(tr('units'))}</small></div></a>`;
+    <div><b>${esc(lg(c.title))}</b><span class="muted">${esc(lg(c.summary))}</span></div><div class="row-meta"><span class="tag lvl-${esc(c.level)}">${esc(levelName(c.level))}</span><small>${esc(c.unit_count)} ${esc(tr('units'))}</small></div></a>`;
 
   const planName = (p) => tr('plan_' + p.id);
   const planLen = (p) => (p.days <= 14 ? tr('weeks2') : p.days <= 31 ? tr('month1') : tr('months3'));
@@ -306,8 +307,9 @@
           <div class="module-head"><img src="${esc(domImg(dom.domain))}" alt="" width="400" height="225"><h2>${esc(ICON[dom.domain] || '')} ${esc(domainName(dom.domain))}</h2></div>
           ${dom.courses.map((c) => courseCard(c)).join('')}`
     : `<input id="ac-search" class="ac-search" type="search" placeholder="${esc(tr('search_ph'))}" aria-label="${esc(tr('search_ph'))}">
-        <div id="ac-fields">${cat.domains.map((d) => `<section class="field-sec" data-domain="${esc(d.domain)}">
-          <div class="field-head"><img src="${esc(domImg(d.domain))}" alt="" width="64" height="36"><h2>${esc(ICON[d.domain] || '')} ${esc(domainName(d.domain))} <small>${esc(d.courses.length)}</small></h2></div>
+        <nav class="mod-grid" aria-label="${esc(tr('all_fields'))}">${cat.domains.map((d) => `<button class="mod-tile" style="--dc:${DOM_COLOR[d.domain] || '#0ea5e9'}" data-action="ac-jump" data-domain="${esc(d.domain)}"><img src="${esc(domImg(d.domain))}" alt="" loading="lazy" width="200" height="112"><span><b>${esc(domainName(d.domain))}</b><small>${esc(d.courses.length)} ${esc(tr('n_courses'))}</small></span></button>`).join('')}</nav>
+        <div id="ac-fields">${cat.domains.map((d) => `<section class="field-sec" data-domain="${esc(d.domain)}" style="--dc:${DOM_COLOR[d.domain] || '#0ea5e9'}">
+          <div class="field-head"><img src="${esc(domImg(d.domain))}" alt="" width="400" height="160"><h2>${esc(ICON[d.domain] || '')} ${esc(domainName(d.domain))} <small>${esc(d.courses.length)}</small></h2></div>
           ${d.courses.map(courseRow).join('')}</section>`).join('')}</div>
         <p id="ac-nomatch" class="muted" hidden>${esc(tr('no_match'))}</p>`}
         <p class="hint">${esc(tr('ai_note'))}</p>`;
@@ -853,6 +855,7 @@
     a['ac-quick'] = (el) => quick(el.dataset.q);
     a['ac-mic'] = () => toggleMic();
     a['ac-voice'] = () => { if (studying) { studying.voiceMode = studying.voiceMode === false; if (studying.voiceMode === false) stopLecture(); renderStudy(); } };
+    a['ac-jump'] = (el) => { const t = [...document.querySelectorAll('.field-sec')].find((x) => x.dataset.domain === el.dataset.domain); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     a['ac-lec-toggle'] = () => toggleLecture();
     a['ac-lec-play'] = () => { const m = studying && lastTeacherMsg(studying); if (m) { startLecture(m.id); renderStudy(); updateStage(); } };
     a['ac-lec-replay'] = () => { if (L) startLecture(L.mid, L.mode); };
