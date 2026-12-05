@@ -197,7 +197,7 @@
     if (!isPiBrowser() || !initPi()) { toast(t('open_in_pi'), true); return false; }
     const btn = $('#auth-btn'); btn.disabled = true; btn.textContent = t('signing_in');
     try {
-      const auth = await window.Pi.authenticate(['username', 'payments'], onIncompletePaymentFound);
+      const auth = await window.Pi.authenticate(['username'], onIncompletePaymentFound); // the payments permission is requested at payment time (academy.js)
       const r = await api('/auth', { method: 'POST', body: { accessToken: auth.accessToken } });
       state.token = r.token; state.user = r.user; store.set('ll_token', r.token);
       try { state.user = await api('/me'); } catch { /* keep basic user */ }

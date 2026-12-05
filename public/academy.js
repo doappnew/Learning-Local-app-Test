@@ -30,6 +30,7 @@
       paid_sub: 'Payment received. Your course starts now!', enroll_first: 'Fill in your level and age first.',
       mine_title: 'My courses', mine_empty: 'You have no course yet. Choose one to start.', all_modules: 'All modules', n_courses: 'courses', back_modules: '← All modules',
       search_ph: 'Search a course…', no_match: 'No course matches your search.', all_fields: 'All fields of study', see_course: 'See the course',
+      pay_auth_failed: 'Pi did not authorise payments. Accept the permission in Pi Browser, then try again.', pay_auth_mismatch: 'The Pi account in Pi Browser is not the one signed in here. Sign out and sign in again with the same account.', pay_sdk_error: 'Pi reported an error',
       listen: 'Listen',
       tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
       q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
@@ -80,6 +81,7 @@
       paid_sub: 'Paiement reçu. Votre cours commence maintenant !', enroll_first: 'Renseignez d\'abord votre niveau et votre âge.',
       mine_title: 'Mes cours', mine_empty: 'Vous n\'avez pas encore de cours. Choisissez-en un pour commencer.', all_modules: 'Tous les modules', n_courses: 'cours', back_modules: '← Tous les modules',
       search_ph: 'Chercher une filière…', no_match: 'Aucun cours ne correspond à votre recherche.', all_fields: 'Toutes les filières', see_course: 'Voir le cours',
+      pay_auth_failed: 'Pi n\'a pas autorisé les paiements. Acceptez la permission dans Pi Browser, puis réessayez.', pay_auth_mismatch: 'Le compte Pi de Pi Browser n\'est pas celui connecté ici. Déconnectez-vous puis reconnectez-vous avec le même compte.', pay_sdk_error: 'Pi a signalé une erreur',
       listen: 'Écouter',
       tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
       q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
@@ -229,27 +231,51 @@
   }
 
   // ---------------------------------------------------------------- Pi payment: one block payment for the whole plan
+  // The payments permission must be granted in THIS page: a restored session does not have it, and then
+  // Pi.createPayment never calls back. So we authenticate with "payments" right before paying.
+  let payAuthed = false;
+  async function ensurePayAuth() {
+    if (payAuthed) return;
+    let incomplete = null;
+    let auth;
+    try { auth = await window.Pi.authenticate(['username', 'payments'], (p) => { incomplete = p; }); } catch (e) {
+      console.error('Pi.authenticate failed:', e && e.message ? e.message : 'unknown');
+      throw Object.assign(new Error('pay_auth_failed'), { code: 'pay_auth_failed' });
+    }
+    if (!auth || !auth.accessToken) throw Object.assign(new Error('pay_auth_failed'), { code: 'pay_auth_failed' });
+    const piName = auth.user && auth.user.username; const me = C.state.user && C.state.user.username;
+    if (piName && me && String(piName).toLowerCase() !== String(me).toLowerCase()) throw Object.assign(new Error('pay_auth_mismatch'), { code: 'pay_auth_mismatch' });
+    if (incomplete) { try { await C.api('/payments/incomplete', { method: 'POST', body: { payment: incomplete } }); } catch { /* the payment is retried at the next attempt */ } }
+    payAuthed = true;
+  }
+
+  const sdkText = (e) => { const m = e && (typeof e === 'string' ? e : e.message); return m ? String(m).replace(/[\u0000-\u001f]/g, ' ').slice(0, 160) : ''; };
+
   async function buyPlan(enrollmentId, planId, btn) {
     if (!C.state.user) { C.toast(tr('sign_in_needed'), true); return; }
     if (!C.isPiBrowser() || !C.initPi()) { C.toast(tr('open_in_pi'), true); return; }
     if (C.state.paying) return;
-    let sub;
-    try { sub = (await C.api(`/academy/enrollments/${encodeURIComponent(enrollmentId)}/subscribe`, { method: 'POST', body: { planId } })).subscription; } catch (e) { C.toast(errMsg(e), true); return; }
     C.state.paying = true;
     if (btn) btn.disabled = true;
-    // If Pi never answers (not in Pi Browser, stale session), free the button after a while instead of leaving it grey forever.
+    const free = () => { C.state.paying = false; if (btn) btn.disabled = false; };
+    // 1. Permission first. No subscription row is created unless this succeeds.
+    try { await ensurePayAuth(); } catch (e) { free(); C.toast(tr(e && e.code === 'pay_auth_mismatch' ? 'pay_auth_mismatch' : 'pay_auth_failed'), true); return; }
+    // 2. Only now create the pending subscription.
+    let sub;
+    try { sub = (await C.api(`/academy/enrollments/${encodeURIComponent(enrollmentId)}/subscribe`, { method: 'POST', body: { planId } })).subscription; } catch (e) { free(); C.toast(errMsg(e), true); return; }
+    // If Pi never answers (stale session), free the button after a while instead of leaving it grey forever.
     let progressed = false;
-    const watchdog = setTimeout(() => { if (!progressed && C.state.paying) { C.state.paying = false; if (btn) btn.disabled = false; C.toast(tr('pay_stuck'), true); C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); } }, 45000);
-    const release = () => { clearTimeout(watchdog); C.state.paying = false; if (btn) btn.disabled = false; C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); };
+    const watchdog = setTimeout(() => { if (!progressed && C.state.paying) { payAuthed = false; free(); C.toast(tr('pay_stuck'), true); C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); } }, 45000);
+    const release = () => { clearTimeout(watchdog); free(); C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); };
     window.Pi.createPayment({
       amount: Number(sub.price_pi), memo: 'Learning Local Academy: course subscription', metadata: { subscriptionId: sub.id },
     }, {
       onReadyForServerApproval: (paymentId) => { progressed = true; return C.api('/academy/payments/approve', { method: 'POST', body: { paymentId, subscriptionId: sub.id } }).catch((e) => { C.toast(errMsg(e), true); }); },
       onReadyForServerCompletion: (paymentId, txid) => C.api('/academy/payments/complete', { method: 'POST', body: { paymentId, txid } })
-        .then(() => { C.state.paying = false; C.toast(tr('paid_sub')); C.refresh(); })
-        .catch((e) => { C.state.paying = false; if (btn) btn.disabled = false; C.toast(errMsg(e), true); }),
-      onCancel: () => { release(); C.toast(tr('pay_cancelled')); },
-      onError: () => { release(); C.toast(tr('pay_error'), true); },
+        .then(() => { clearTimeout(watchdog); C.state.paying = false; C.toast(tr('paid_sub')); C.refresh(); })
+        .catch((e) => { clearTimeout(watchdog); free(); C.toast(errMsg(e), true); }),
+      onCancel: () => { console.error('Pi payment cancelled'); release(); C.toast(tr('pay_cancelled')); },
+      onError: (error) => { const m = sdkText(error); console.error('Pi payment error:', m || 'unknown'); payAuthed = false; release(); C.toast(m ? `${tr('pay_sdk_error')}: ${m}` : tr('pay_error'), true); },
     });
   }
 
@@ -665,5 +691,5 @@
     return `<a class="card ac-promo" href="#/academy"><div class="ic">🎓</div><div><h3>${esc(tr('home_card_t'))}</h3><p class="muted">${esc(tr('home_card_d'))}</p></div><span class="btn small alt">${esc(tr('explore'))}</span></a>`;
   }
 
-  window.LLAcademy = { init, routes, homeCard, moduleCard, resetCache: () => { cache = { catalog: null }; }, setCatalog: (cat) => { cache.catalog = cat; }, tr: (k) => (C ? tr(k) : k) };
+  window.LLAcademy = { _pay: { buyPlan, ensurePayAuth }, init, routes, homeCard, moduleCard, resetCache: () => { cache = { catalog: null }; }, setCatalog: (cat) => { cache.catalog = cat; }, tr: (k) => (C ? tr(k) : k) };
 })();
