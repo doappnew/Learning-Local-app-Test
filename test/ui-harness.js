@@ -24,6 +24,7 @@ const { createApp } = require('../server/app');
   let n = 0;
   const claude = {
     configured: true,
+    async speak() { const pcm = Buffer.alloc(4800); const w = Buffer.alloc(44); w.write('RIFF', 0); w.writeUInt32LE(36 + pcm.length, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22); w.writeUInt32LE(24000, 24); w.writeUInt32LE(48000, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(pcm.length, 40); return Buffer.concat([w, pcm]); },
     async complete({ system }) {
       await new Promise((r) => setTimeout(r, 400));
       if (/multiple-choice quizzes/.test(system)) return JSON.stringify({ questions: [0, 1, 2, 3, 4].map((i) => ({ q: `What does print("hi") do? (${i + 1})`, options: ['Shows text on the screen', 'Deletes a file', 'Stops the program', 'Draws a picture'], answer: 0, explanation: 'print() shows text.' })) });

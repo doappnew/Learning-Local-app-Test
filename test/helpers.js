@@ -33,9 +33,11 @@ async function makeEnv({ admins = ['adonasgo'], users = {} } = {}) {
   };
   // Fake Claude: records every call; a quiz request returns JSON, a memory request returns notes.
   const claudeCalls = [];
-  const claudeState = { fail: false, badQuiz: false };
+  const claudeState = { fail: false, badQuiz: false, ttsFail: false };
+  const ttsCalls = [];
   const claude = {
     configured: true,
+    async speak(text) { ttsCalls.push(text); if (claudeState.ttsFail) { const e = new Error('tts_unavailable'); e.status = 503; throw e; } return Buffer.from('RIFF....WAVEfake'); },
     async complete({ system, messages, maxTokens }) {
       claudeCalls.push({ system, messages, maxTokens });
       if (claudeState.fail) { const e = new Error('ai_unavailable'); e.status = 529; throw e; }
@@ -54,7 +56,7 @@ async function makeEnv({ admins = ['adonasgo'], users = {} } = {}) {
   const registerSubPayment = (id, uid, subscriptionId, amount) => {
     payments[id] = { identifier: id, user_uid: uid, amount, metadata: { subscriptionId }, status: { developer_approved: false, developer_completed: false, cancelled: false, user_cancelled: false }, transaction: null };
   };
-  return { pg, db, app, pi, payments, calls, registerPayment, registerSubPayment, claude, claudeCalls, claudeState, config };
+  return { pg, db, app, pi, payments, calls, registerPayment, registerSubPayment, claude, claudeCalls, claudeState, ttsCalls, config };
 }
 
 module.exports = { makeEnv };

@@ -31,6 +31,7 @@
       mine_title: 'My courses', mine_empty: 'You have no course yet. Choose one to start.', all_modules: 'All modules', n_courses: 'courses', back_modules: '← All modules',
       search_ph: 'Search a course…', no_match: 'No course matches your search.', all_fields: 'All fields of study', see_course: 'See the course',
       pay_auth_failed: 'Pi did not authorise payments. Accept the permission in Pi Browser, then try again.', pay_auth_mismatch: 'The Pi account in Pi Browser is not the one signed in here. Sign out and sign in again with the same account.', pay_sdk_error: 'Pi reported an error',
+      audio_loading: 'Preparing the audio…',
       listen: 'Listen',
       tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
       q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
@@ -46,7 +47,7 @@
       c_prereq: 'Prerequisites', c_pre_beginner: 'None: you can start from zero.', c_pre_intermediate: 'The basics of this field (beginner level).', c_pre_advanced: 'A good intermediate level in this field.',
       c_skills: 'Skills you will work on', c_assess: 'Exercises and assessment', c_assess_d: 'Practice with the teacher in every unit, then a 5-question quiz. A unit is validated at 70% or more.',
       c_program: 'Detailed programme', c_pace: 'Your pace by plan', c_per_week: 'units per week', pay_stuck: 'The payment window did not open. Open this app in Pi Browser, sign in again, then retry.',
-      stop_audio: 'Stop', no_audio: 'Audio is not available on this phone for this language. Install the language voice in your phone settings (text-to-speech).',
+      stop_audio: 'Stop', no_audio: 'Audio is unavailable right now: this phone has no voice and the server voice did not answer. Try again in a moment.',
       virtual_teacher: 'virtual teacher',
       loading_err: 'Could not load this page.', retry: 'Retry', mastered: 'mastered', unit: 'Unit', home_card_t: 'Learning Local Academy',
       home_card_d: '31 courses. Subscribe once, learn daily with an AI teacher.', explore: 'Explore', preview_note: 'You can read the outline for free. Studying with the teacher needs a subscription.',
@@ -82,6 +83,7 @@
       mine_title: 'Mes cours', mine_empty: 'Vous n\'avez pas encore de cours. Choisissez-en un pour commencer.', all_modules: 'Tous les modules', n_courses: 'cours', back_modules: '← Tous les modules',
       search_ph: 'Chercher une filière…', no_match: 'Aucun cours ne correspond à votre recherche.', all_fields: 'Toutes les filières', see_course: 'Voir le cours',
       pay_auth_failed: 'Pi n\'a pas autorisé les paiements. Acceptez la permission dans Pi Browser, puis réessayez.', pay_auth_mismatch: 'Le compte Pi de Pi Browser n\'est pas celui connecté ici. Déconnectez-vous puis reconnectez-vous avec le même compte.', pay_sdk_error: 'Pi a signalé une erreur',
+      audio_loading: 'Préparation de l\'audio…',
       listen: 'Écouter',
       tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
       q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
@@ -540,17 +542,34 @@
   function warmVoices() {
     try { if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } } catch { /* optional */ }
   }
+  // Fallback when the phone has no voice: the server turns the tutor's own text into speech (Gemini), then we play it.
+  let serverAudio = null;
+  const chunkText = (t) => { const out = []; let cur = ''; for (const w of String(t).split(/(?<=[.!?。！？])\s+/)) { if ((cur + ' ' + w).length > 380) { if (cur) out.push(cur); cur = w.slice(0, 380); } else cur = (cur ? cur + ' ' : '') + w; } if (cur) out.push(cur); return out.slice(0, 4); };
+  async function speakFromServer(s, msg, parts) {
+    C.toast(tr('audio_loading'));
+    try {
+      const texts = parts.flatMap((x) => chunkText(x.text));
+      const res = await fetch(`/api/academy/enrollments/${encodeURIComponent(s.id)}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + C.state.token }, body: JSON.stringify({ messageId: msg.id, parts: texts }) });
+      if (!res.ok) throw new Error('tts_' + res.status);
+      const url = URL.createObjectURL(await res.blob());
+      const el = new Audio(url); serverAudio = el;
+      el.onended = () => { URL.revokeObjectURL(url); if (serverAudio === el) serverAudio = null; };
+      const t = document.getElementById('toast'); if (t) t.hidden = true;
+      await el.play();
+    } catch (e) { serverAudio = null; console.error('Server audio failed:', e && e.message ? e.message : 'unknown'); C.toast(tr('no_audio'), true); }
+  }
   function speakMessage(mid) {
     const s = studying; if (!s) return;
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { C.toast(tr('no_audio'), true); return; }
-    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return; }
+    if (serverAudio) { try { serverAudio.pause(); } catch { /* ignore */ } serverAudio = null; return; }
     const msg = s.messages.find((m) => String(m.id) === String(mid)); if (!msg) return;
     const parts = speechParts(msg, s.course, C.state.lang).filter((x) => x.text);
     if (!parts.length) return;
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { speakFromServer(s, msg, parts); return; }
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return; }
     // The list of voices is often empty in a phone WebView: still ask for the language and let the phone choose.
-    // The "no audio" message appears only if nothing starts, or the phone reports a real error.
+    // If nothing starts within 3.5 s, or the phone reports a real error, the server voice takes over.
     let started = false; let failed = false;
-    const fail = () => { if (failed || started) return; failed = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } C.toast(tr('no_audio'), true); };
+    const fail = () => { if (failed || started) return; failed = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } speakFromServer(s, msg, parts); };
     parts.forEach((x) => {
       const u = new SpeechSynthesisUtterance(x.text.slice(0, 600));
       u.lang = x.lang; u.rate = s.course.speech ? 0.85 : 1;

@@ -113,7 +113,7 @@ function createClaudeClient({ apiKey, model, fetchImpl = fetch, timeoutMs = 60_0
 }
 
 // Google Gemini client (same interface as the Claude client). Key via x-goog-api-key header, never in the URL.
-function createGeminiClient({ apiKey, model, fallbackModels = [], fetchImpl = fetch, timeoutMs = 60_000 }) {
+function createGeminiClient({ apiKey, model, fallbackModels = [], ttsModels = [], fetchImpl = fetch, timeoutMs = 60_000 }) {
   const chain = [model, ...fallbackModels.filter((m) => m && m !== model)];
   let working = null; // remembers the first model that answered, so a 404 costs one extra call only once
   const call = async (m, { system, messages, maxTokens }) => {
@@ -134,9 +134,44 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], fetchImpl = fe
     if (!text) { const e = new Error('ai_unavailable'); e.status = 502; throw e; }
     return text;
   };
+  // Text to speech (server side, for phones that have no voice of their own). Returns a WAV Buffer.
+  const wav = (pcm) => {
+    const h = Buffer.alloc(44);
+    h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+    h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+    return Buffer.concat([h, pcm]);
+  };
+  let ttsWorking = null;
+  const speakWith = async (m, text) => {
+    // Newer TTS models use voiceConfig.voice; the older preview models use prebuiltVoiceConfig.voiceName.
+    const voiceConfig = /preview/.test(m) ? { prebuiltVoiceConfig: { voiceName: 'Kore' } } : { voice: 'Kore' };
+    const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig } } }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) { const e = new Error('tts_unavailable'); e.status = res.status; throw e; }
+    const data = await res.json();
+    const part = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0];
+    const b64 = part && part.inlineData && part.inlineData.data;
+    if (!b64) { const e = new Error('tts_unavailable'); e.status = 502; throw e; }
+    const buf = Buffer.from(b64, 'base64');
+    return buf.slice(0, 4).toString() === 'RIFF' ? buf : wav(buf);
+  };
   return {
     configured: !!apiKey,
     model,
+    async speak(text) {
+      if (!apiKey) { const e = new Error('ai_not_configured'); e.status = 503; throw e; }
+      const models = ttsModels.length ? ttsModels : ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview'];
+      const order = ttsWorking ? [ttsWorking, ...models.filter((m) => m !== ttsWorking)] : models;
+      let lastErr;
+      for (const m of order) {
+        try { const b = await speakWith(m, text); ttsWorking = m; return b; } catch (e) { lastErr = e; if (e.status !== 404 && e.status !== 400) throw e; }
+      }
+      throw lastErr;
+    },
     async complete({ system, messages, maxTokens = 900 }) {
       if (!apiKey) { const e = new Error('ai_not_configured'); e.status = 503; throw e; }
       const order = working ? [working, ...chain.filter((m) => m !== working)] : chain;
@@ -155,7 +190,7 @@ function createGeminiClient({ apiKey, model, fallbackModels = [], fetchImpl = fe
 // Picks the engine from the environment: AI_PROVIDER=gemini|claude, or whichever key is present (Gemini first).
 function createAiClient(env = process.env, fetchImpl = fetch) {
   const provider = (env.AI_PROVIDER || (env.GEMINI_API_KEY ? 'gemini' : 'claude')).toLowerCase();
-  if (provider === 'gemini') return { provider, client: createGeminiClient({ apiKey: env.GEMINI_API_KEY || '', model: env.AI_MODEL || 'gemini-3.5-flash', fallbackModels: ['gemini-3.1-flash-lite', 'gemini-2.5-flash'], fetchImpl }) };
+  if (provider === 'gemini') return { provider, client: createGeminiClient({ apiKey: env.GEMINI_API_KEY || '', model: env.AI_MODEL || 'gemini-3.5-flash', fallbackModels: ['gemini-3.1-flash-lite', 'gemini-2.5-flash'], ttsModels: env.AI_TTS_MODEL ? [env.AI_TTS_MODEL] : [], fetchImpl }) };
   return { provider: 'claude', client: createClaudeClient({ apiKey: env.ANTHROPIC_API_KEY || '', model: env.AI_MODEL || 'claude-sonnet-5-5', fetchImpl }) };
 }
 

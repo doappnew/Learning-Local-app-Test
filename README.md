@@ -53,6 +53,7 @@ All values are entered **by you in Render** (never in the code). `.env.example` 
 | `ANTHROPIC_API_KEY` | for the Academy | Anthropic Console key for the AI tutor (used when no Gemini key is set). |
 | `AI_PROVIDER` | no | `gemini` or `claude`. Default: `gemini` when `GEMINI_API_KEY` is set. |
 | `AI_MODEL` | no | Model name. Default: `gemini-3.5-flash` (falls back to `gemini-3.1-flash-lite`, then `gemini-2.5-flash`, on 404) or `claude-sonnet-5-5`. |
+| `AI_TTS_MODEL` | no | Gemini text-to-speech model used when the phone has no voice for the Listen button. Default: tries `gemini-3.8-flash-lite-tts`, `gemini-3.8-flash-tts`, `gemini-3.1-flash-tts-preview`. |
 | `NODE_VERSION` | recommended | `22` on Render. |
 
 ## Run locally

@@ -380,6 +380,41 @@ async function main() {
     assert.equal((await call('GET', `/api/academy/enrollments/${eid}/material?unit=0`)).status, 401);
   });
 
+  await t('server voice: only the learner\'s own tutor text, active subscription, daily limit, failures are clean', async () => {
+    const eid = (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id;
+    const r = await chat(B, eid, 'speak test'); assert.equal(r.status, 200);
+    const mid = r.data.message.id; const ttsUrl = `/api/academy/enrollments/${eid}/tts`;
+    const raw = await fetch(base + ttsUrl, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${B.token}` }, body: JSON.stringify({ messageId: mid, parts: ['here is one small idea.'] }) });
+    assert.equal(raw.status, 200); assert.equal(raw.headers.get('content-type'), 'audio/wav'); assert.ok((await raw.arrayBuffer()).byteLength > 0);
+    assert.equal(env.ttsCalls.length, 1);
+    assert.equal((await call('POST', ttsUrl, { token: B.token, body: { messageId: mid, parts: ['arbitrary text the tutor never wrote'] } })).status, 400);
+    assert.equal((await call('POST', ttsUrl, { token: B.token, body: { messageId: 'abc', parts: ['x'] } })).status, 400);
+    assert.equal((await call('POST', ttsUrl, { token: B.token, body: { messageId: mid, parts: [] } })).status, 400);
+    assert.equal((await call('POST', ttsUrl, { token: AD.token, body: { messageId: mid, parts: ['here is one small idea.'] } })).status, 404);
+    assert.equal((await call('POST', ttsUrl, { body: { messageId: mid, parts: ['x'] } })).status, 401);
+    env.claudeState.ttsFail = true;
+    assert.equal((await call('POST', ttsUrl, { token: B.token, body: { messageId: mid, parts: ['here is one small idea.'] } })).status, 503);
+    env.claudeState.ttsFail = false;
+  });
+
+  await t('engine: Gemini text to speech wraps raw audio, keeps WAV, and tries the next model on 404', async () => {
+    const seen = [];
+    const pcm = Buffer.alloc(100, 1);
+    const f = async (url, o) => {
+      const m = /models\/([^:]+):/.exec(url)[1]; seen.push([m, JSON.parse(o.body).generationConfig.speechConfig.voiceConfig]);
+      if (m === 'gemini-3.8-flash-lite-tts') return { ok: false, status: 404, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: pcm.toString('base64') } }] } }] }) };
+    };
+    const g = tutor.createGeminiClient({ apiKey: 'k', model: 'm', fetchImpl: f });
+    const out = await g.speak('Bonjour');
+    assert.equal(out.slice(0, 4).toString(), 'RIFF'); assert.equal(out.length, 144);
+    assert.deepEqual(seen.map((s) => s[0]), ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']);
+    assert.deepEqual(seen[1][1], { voice: 'Kore' });
+    const g2 = tutor.createGeminiClient({ apiKey: 'k', model: 'm', ttsModels: ['gemini-3.1-flash-tts-preview'], fetchImpl: async (u, o) => { seen.push(JSON.parse(o.body).generationConfig.speechConfig.voiceConfig); return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('RIFFxxxxWAVE').toString('base64') } }] } }] }) }; } });
+    assert.equal((await g2.speak('Hi')).toString(), 'RIFFxxxxWAVE');
+    assert.deepEqual(seen[seen.length - 1], { prebuiltVoiceConfig: { voiceName: 'Kore' } });
+  });
+
   await t('engine: Gemini client speaks the right protocol; provider is chosen from the environment', async () => {
     let seen;
     const fake = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bonjour' }, { text: 'Ada' }] } }] }) }; };

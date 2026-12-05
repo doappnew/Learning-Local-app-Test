@@ -255,6 +255,32 @@ function mountAcademy(ctx) {
     res.json({ unit: unit.index, material: f.rows[0] ? f.rows[0].content : null });
   }));
 
+  // Spoken version of tutor text, for phones whose browser has no voice. Only text that is really in one of the learner's
+  // own tutor messages can be spoken, there is an active subscription, and a daily limit protects the free AI quota.
+  const ttsDaily = new Map(); const TTS_DAILY_MAX = 40;
+  const normText = (s) => String(s).replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  app.post(`${P}/enrollments/:id/tts`, requireAuth, writeLimiter, ah(async (req, res) => {
+    if (!claude || typeof claude.speak !== 'function' || !claude.configured) throw new HttpError(501, 'tts_unavailable');
+    const { e } = await loadEnrollment(req);
+    await requireAccess(e);
+    const b = req.body || {};
+    if (!/^\d{1,15}$/.test(String(b.messageId || ''))) throw bad('message_invalid');
+    const msg = (await q("select content from ai_messages where id = $1 and enrollment_id = $2 and role = 'assistant'", [b.messageId, e.id])).rows[0];
+    if (!msg) throw new HttpError(404, 'not_found');
+    const parts = Array.isArray(b.parts) ? b.parts.slice(0, 8).map((x) => String(x).trim()).filter(Boolean) : [];
+    const whole = normText(msg.content);
+    if (!parts.length || parts.some((x) => x.length > 400 || !whole.includes(normText(x)))) throw bad('text_invalid');
+    const key = `${req.user.id}|${new Date().toISOString().slice(0, 10)}`;
+    const used = ttsDaily.get(key) || 0;
+    if (used >= TTS_DAILY_MAX) throw new HttpError(429, 'daily_limit');
+    ttsDaily.set(key, used + 1);
+    if (ttsDaily.size > 5000) ttsDaily.clear();
+    try {
+      const audio = await claude.speak(parts.join('\n'));
+      res.set('content-type', 'audio/wav').set('cache-control', 'private, no-store').send(audio);
+    } catch (err) { ttsDaily.set(key, used); throw new HttpError(503, 'tts_unavailable'); }
+  }));
+
   // ---------------------------------------------------------------- Tutor chat
   app.post(`${P}/enrollments/:id/chat`, requireAuth, needAi, writeLimiter, ah(async (req, res) => {
     const { e, course } = await loadEnrollment(req);
