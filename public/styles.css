@@ -336,3 +336,49 @@ a.card.ac-course { display: flex; gap: 12px; align-items: flex-start; }
 .ac-draw svg { width: 100%; height: auto; display: block; }
 
 .ac-teacher { font-size: .9rem; color: var(--muted, #5b6b66); margin: 4px 0 8px; }
+
+/* ---- v9: professional course room, course sheet, mobile polish ---- */
+html { -webkit-text-size-adjust: 100%; }
+body { line-height: 1.5; text-rendering: optimizeLegibility; overflow-x: hidden; }
+h1, h2, h3 { line-height: 1.22; letter-spacing: -.01em; overflow-wrap: anywhere; }
+p, li, dd, summary, .meta span { overflow-wrap: anywhere; }
+input, select, textarea { font-size: 16px; } /* no automatic zoom on phones */
+.btn, .chip, .ac-tabs button { min-height: 44px; }
+.top { gap: 8px; }
+.brand span { overflow: hidden; text-overflow: ellipsis; }
+.top-actions { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
+#auth-btn { max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) {
+  .brand { font-size: .92rem; gap: 6px; }
+  .brand img { width: 30px; height: 30px; }
+  .top-actions .chip { padding: 6px 9px; font-size: .82rem; }
+  #auth-btn { max-width: 36vw; padding-inline: 10px; font-size: .85rem; }
+}
+.toast { width: max-content; max-width: min(92vw, 420px); text-align: center; line-height: 1.4; }
+
+.ac-facts dl { margin: 6px 0 0; display: grid; gap: 10px; }
+.ac-facts dt { font-size: .8rem; color: var(--muted, #5b6b66); text-transform: uppercase; letter-spacing: .04em; }
+.ac-facts dd { margin: 2px 0 0; font-weight: 700; }
+.ac-list { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.ac-syl li { margin-bottom: 10px; }
+
+.ac-room-head { background: linear-gradient(135deg, #0b2447, #19376d); color: #fff; border-radius: 18px; padding: 14px 14px 12px; margin: 8px 0 12px; }
+.ac-room-head h2 { font-size: 1.2rem; color: #fff; margin: 0 0 6px; }
+.ac-room-head .meta { color: #cfe0ff; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; }
+.ac-room-head .ac-bar { margin-top: 10px; background: rgba(255,255,255,.2); }
+.ac-subd summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.ac-subd[open] summary { margin-bottom: 8px; }
+.ac-unit-t { margin: 12px 0 2px; font-size: 1.08rem; }
+.ac-goal { margin: 0 0 10px; font-size: .9rem; }
+.ac-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #e8f0ee; padding: 4px; border-radius: 14px; margin: 6px 0 12px; position: sticky; top: 0; z-index: 5; }
+.ac-tabs button { border: 0; background: transparent; border-radius: 10px; font: inherit; font-weight: 700; color: #35514b; padding: 8px 4px; cursor: pointer; }
+.ac-tabs button.on { background: #fff; color: #0b2447; box-shadow: 0 1px 4px rgba(11,36,71,.18); }
+.ac-quick { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; flex-wrap: nowrap; }
+.ac-quick .chip { flex: none; }
+.ac-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.ac-notes p { margin: 0 0 10px; }
+.ac-notes ul, .ac-notes ol { padding-left: 20px; }
+.ac-notes pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 10px; overflow-x: auto; font-size: .85rem; }
+.ac-chat { max-height: 58vh; }
+.ac-bubble { overflow-wrap: anywhere; font-size: 1rem; line-height: 1.5; }
+.ac-speak, .ac-report { min-height: 40px; }

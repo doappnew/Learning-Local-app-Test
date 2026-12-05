@@ -246,6 +246,15 @@ function mountAcademy(ctx) {
     return matJobs.get(key);
   }
 
+  // Read-only: the lesson notes already written for this unit (never generated here, never counted against the daily cap).
+  app.get(`${P}/enrollments/:id/material`, requireAuth, ah(async (req, res) => {
+    const { e, course } = await loadEnrollment(req);
+    const unit = readUnit(course, req.query.unit);
+    await requireAccess(e);
+    const f = await q('select content from ai_unit_material where course_id = $1 and unit_index = $2 and level = $3 and lang = $4', [course.id, unit.index, levelBucket(e.level), e.lang]);
+    res.json({ unit: unit.index, material: f.rows[0] ? f.rows[0].content : null });
+  }));
+
   // ---------------------------------------------------------------- Tutor chat
   app.post(`${P}/enrollments/:id/chat`, requireAuth, needAi, writeLimiter, ah(async (req, res) => {
     const { e, course } = await loadEnrollment(req);

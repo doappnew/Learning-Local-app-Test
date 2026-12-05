@@ -30,7 +30,22 @@
       paid_sub: 'Payment received. Your course starts now!', enroll_first: 'Fill in your level and age first.',
       mine_title: 'My courses', mine_empty: 'You have no course yet. Choose one to start.', all_modules: 'All modules', n_courses: 'courses', back_modules: '← All modules',
       search_ph: 'Search a course…', no_match: 'No course matches your search.', all_fields: 'All fields of study', see_course: 'See the course',
-      listen: 'Listen', stop_audio: 'Stop', no_audio: 'Audio is not available on this phone for this language. Install the language voice in your phone settings (text-to-speech).',
+      listen: 'Listen',
+      tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
+      q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
+      m_explain: 'Please explain this again in a simpler way.', m_example: 'Please give me another example.', m_exercise: 'Please give me one exercise adapted to my level.',
+      m_correct: 'Please check and correct my last answer, and explain my mistake.', m_weak: 'Based on our exchanges, where do I struggle most, and what should I work on?',
+      ai_caution: 'Your teacher is an AI. It can make mistakes: check important facts with a trusted source or a qualified person.',
+      notes_t: 'Lesson notes', notes_ai: 'Written by the AI for this unit. Check important points.', notes_none: 'The lesson notes appear once you have started this unit with your teacher.',
+      notes_load: 'Load the notes', start_teacher: 'Start with the teacher', my_sub: 'My subscription',
+      unit_goal: 'Goal: understand and use this topic, then pass the unit quiz (', unit_goal_end: '% or more).',
+      practice_t: 'Practice this unit', practice_d: 'A 5-question quiz with explained corrections. It counts as 2 of your daily messages.', best_score: 'Best score',
+      c_overview: 'Overview', c_level_req: 'Required level', c_duration: 'Estimated study time', c_hours: 'about', c_hours_u: 'h in total (estimate: about 45 min per unit)',
+      c_objectives: 'Learning objectives', c_o1: 'Understand and practise the topics of the outline, one unit at a time.', c_o2: 'Check each unit with a quiz and explained corrections.', c_o3: 'Progress at your own pace with a virtual teacher who adapts to your level.',
+      c_prereq: 'Prerequisites', c_pre_beginner: 'None: you can start from zero.', c_pre_intermediate: 'The basics of this field (beginner level).', c_pre_advanced: 'A good intermediate level in this field.',
+      c_skills: 'Skills you will work on', c_assess: 'Exercises and assessment', c_assess_d: 'Practice with the teacher in every unit, then a 5-question quiz. A unit is validated at 70% or more.',
+      c_program: 'Detailed programme', c_pace: 'Your pace by plan', c_per_week: 'units per week', pay_stuck: 'The payment window did not open. Open this app in Pi Browser, sign in again, then retry.',
+      stop_audio: 'Stop', no_audio: 'Audio is not available on this phone for this language. Install the language voice in your phone settings (text-to-speech).',
       virtual_teacher: 'virtual teacher',
       loading_err: 'Could not load this page.', retry: 'Retry', mastered: 'mastered', unit: 'Unit', home_card_t: 'Learning Local Academy',
       home_card_d: '31 courses. Subscribe once, learn daily with an AI teacher.', explore: 'Explore', preview_note: 'You can read the outline for free. Studying with the teacher needs a subscription.',
@@ -65,7 +80,22 @@
       paid_sub: 'Paiement reçu. Votre cours commence maintenant !', enroll_first: 'Renseignez d\'abord votre niveau et votre âge.',
       mine_title: 'Mes cours', mine_empty: 'Vous n\'avez pas encore de cours. Choisissez-en un pour commencer.', all_modules: 'Tous les modules', n_courses: 'cours', back_modules: '← Tous les modules',
       search_ph: 'Chercher une filière…', no_match: 'Aucun cours ne correspond à votre recherche.', all_fields: 'Toutes les filières', see_course: 'Voir le cours',
-      listen: 'Écouter', stop_audio: 'Arrêter', no_audio: 'L\'audio n\'est pas disponible sur ce téléphone pour cette langue. Installez la voix de cette langue dans les réglages du téléphone (synthèse vocale).',
+      listen: 'Écouter',
+      tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
+      q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
+      m_explain: 'Peux-tu m\'expliquer cela à nouveau, plus simplement ?', m_example: 'Peux-tu me donner un autre exemple ?', m_exercise: 'Peux-tu me donner un exercice adapté à mon niveau ?',
+      m_correct: 'Peux-tu vérifier et corriger ma dernière réponse, et m\'expliquer mon erreur ?', m_weak: 'D\'après nos échanges, où ai-je le plus de difficultés et que dois-je travailler ?',
+      ai_caution: 'Votre enseignant est une IA. Il peut se tromper : vérifiez les informations importantes auprès d\'une source fiable ou d\'une personne qualifiée.',
+      notes_t: 'Notes de cours', notes_ai: 'Rédigées par l\'IA pour cette unité. Vérifiez les points importants.', notes_none: 'Les notes de cours apparaissent quand vous avez commencé cette unité avec votre enseignant.',
+      notes_load: 'Charger les notes', start_teacher: 'Commencer avec l\'enseignant', my_sub: 'Mon abonnement',
+      unit_goal: 'Objectif : comprendre et savoir utiliser ce thème, puis réussir le quiz de l\'unité (', unit_goal_end: ' % ou plus).',
+      practice_t: 'S\'exercer sur cette unité', practice_d: 'Un quiz de 5 questions avec corrections expliquées. Il compte pour 2 de vos messages du jour.', best_score: 'Meilleur score',
+      c_overview: 'Aperçu', c_level_req: 'Niveau requis', c_duration: 'Temps d\'étude estimé', c_hours: 'environ', c_hours_u: 'h au total (estimation : environ 45 min par unité)',
+      c_objectives: 'Objectifs pédagogiques', c_o1: 'Comprendre et pratiquer les thèmes du programme, une unité à la fois.', c_o2: 'Valider chaque unité par un quiz avec corrections expliquées.', c_o3: 'Progresser à votre rythme avec un enseignant virtuel qui s\'adapte à votre niveau.',
+      c_prereq: 'Prérequis', c_pre_beginner: 'Aucun : vous pouvez partir de zéro.', c_pre_intermediate: 'Les bases de ce domaine (niveau débutant).', c_pre_advanced: 'Un bon niveau intermédiaire dans ce domaine.',
+      c_skills: 'Compétences travaillées', c_assess: 'Exercices et évaluation', c_assess_d: 'Pratique avec l\'enseignant dans chaque unité, puis un quiz de 5 questions. Une unité est validée à 70 % ou plus.',
+      c_program: 'Programme détaillé', c_pace: 'Votre rythme selon la formule', c_per_week: 'unités par semaine', pay_stuck: 'La fenêtre de paiement ne s\'est pas ouverte. Ouvrez l\'application dans Pi Browser, reconnectez-vous, puis réessayez.',
+      stop_audio: 'Arrêter', no_audio: 'L\'audio n\'est pas disponible sur ce téléphone pour cette langue. Installez la voix de cette langue dans les réglages du téléphone (synthèse vocale).',
       virtual_teacher: 'enseignant virtuel',
       loading_err: 'Impossible de charger cette page.', retry: 'Réessayer', mastered: 'maîtrisées', unit: 'Unité', home_card_t: 'Académie Learning Local',
       home_card_d: '31 cours. Abonnez-vous une fois, apprenez chaque jour avec un enseignant IA.', explore: 'Découvrir', preview_note: 'Le programme se lit gratuitement. Étudier avec l\'enseignant demande un abonnement.',
@@ -207,11 +237,14 @@
     try { sub = (await C.api(`/academy/enrollments/${encodeURIComponent(enrollmentId)}/subscribe`, { method: 'POST', body: { planId } })).subscription; } catch (e) { C.toast(errMsg(e), true); return; }
     C.state.paying = true;
     if (btn) btn.disabled = true;
-    const release = () => { C.state.paying = false; if (btn) btn.disabled = false; C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); };
+    // If Pi never answers (not in Pi Browser, stale session), free the button after a while instead of leaving it grey forever.
+    let progressed = false;
+    const watchdog = setTimeout(() => { if (!progressed && C.state.paying) { C.state.paying = false; if (btn) btn.disabled = false; C.toast(tr('pay_stuck'), true); C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); } }, 45000);
+    const release = () => { clearTimeout(watchdog); C.state.paying = false; if (btn) btn.disabled = false; C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); };
     window.Pi.createPayment({
       amount: Number(sub.price_pi), memo: 'Learning Local Academy: course subscription', metadata: { subscriptionId: sub.id },
     }, {
-      onReadyForServerApproval: (paymentId) => C.api('/academy/payments/approve', { method: 'POST', body: { paymentId, subscriptionId: sub.id } }).catch((e) => { C.toast(errMsg(e), true); }),
+      onReadyForServerApproval: (paymentId) => { progressed = true; return C.api('/academy/payments/approve', { method: 'POST', body: { paymentId, subscriptionId: sub.id } }).catch((e) => { C.toast(errMsg(e), true); }); },
       onReadyForServerCompletion: (paymentId, txid) => C.api('/academy/payments/complete', { method: 'POST', body: { paymentId, txid } })
         .then(() => { C.state.paying = false; C.toast(tr('paid_sub')); C.refresh(); })
         .catch((e) => { C.state.paying = false; if (btn) btn.disabled = false; C.toast(errMsg(e), true); }),
@@ -274,8 +307,17 @@
         <a href="#/academy" class="muted">${esc(tr('back_academy'))}</a>
         <section class="ac-hero small"><span class="tag">${esc(domainName(course.domain))}</span><h1>${esc(lg(course.title))}</h1><p>${esc(lg(course.summary))}</p>
           <div class="meta"><span>${esc(levelName(course.level))}</span><span>${esc(course.unit_count)} ${esc(tr('units'))}</span></div></section>
-        <div class="card"><h3>${esc(tr('syllabus'))}</h3><ol class="ac-syl">${course.units.map((u) => `<li>${esc(lg(u.title))}</li>`).join('')}</ol>
+        <div class="card ac-facts"><h3>${esc(tr('c_overview'))}</h3>
+          <dl><div><dt>${esc(tr('c_level_req'))}</dt><dd>${esc(levelName(course.level))}</dd></div>
+          <div><dt>${esc(tr('units'))}</dt><dd>${esc(course.unit_count)}</dd></div>
+          <div><dt>${esc(tr('c_duration'))}</dt><dd>${esc(tr('c_hours'))} ${esc(Math.round(course.unit_count * 0.75 * 10) / 10)} ${esc(tr('c_hours_u'))}</dd></div></dl></div>
+        <div class="card"><h3>${esc(tr('c_objectives'))}</h3><ul class="ac-list"><li>${esc(tr('c_o1'))}</li><li>${esc(tr('c_o2'))}</li><li>${esc(tr('c_o3'))}</li></ul></div>
+        <div class="card"><h3>${esc(tr('c_prereq'))}</h3><p>${esc(tr('c_pre_' + course.level))}</p></div>
+        <div class="card"><h3>${esc(tr('c_skills'))}</h3><ul class="ac-list">${course.units.map((u) => `<li>${esc(lg(u.title))}</li>`).join('')}</ul></div>
+        <div class="card"><h3>${esc(tr('c_program'))}</h3><ol class="ac-syl">${course.units.map((u) => `<li><b>${esc(lg(u.title))}</b><br><span class="muted">${esc(tr('tab_lesson'))} · ${esc(tr('tab_teacher'))} · ${esc(tr('tab_practice'))}</span></li>`).join('')}</ol>
           <p class="hint">${esc(tr('preview_note'))}</p></div>
+        <div class="card"><h3>${esc(tr('c_assess'))}</h3><p>${esc(tr('c_assess_d'))}</p></div>
+        ${(plans || []).length ? `<div class="card"><h3>${esc(tr('c_pace'))}</h3>${plans.map((p) => `<div class="meta"><span>${esc(planName(p))} · ${esc(planLen(p))}</span><b>≈ ${esc(Math.round((course.unit_count / (p.days / 7)) * 10) / 10)} ${esc(tr('c_per_week'))}</b></div>`).join('')}</div>` : ''}
         <div class="card"><h3>${esc(tr('profile_t'))}</h3>
           <label>${esc(tr('level_q'))}<select id="ac-level">${lv('beginner')}${lv('intermediate')}${lv('advanced')}</select></label>
           <label>${esc(tr('age_q'))}<input id="ac-age" type="number" inputmode="numeric" min="4" max="100"></label>
@@ -305,7 +347,7 @@
     try {
       const d = await C.api(`/academy/enrollments/${encodeURIComponent(id)}${unitParam != null ? '?unit=' + encodeURIComponent(unitParam) : ''}`);
       if (my !== C.state.rid) return;
-      studying = { id, course: d.course, unit: d.unit, recommended: d.recommended_unit, progress: d.progress, messages: d.messages, sub: d.subscription, pace: d.pace, plans: d.plans, enrollment: d.enrollment, costs: d.costs, passPercent: d.pass_percent, busy: false, quiz: null, result: null };
+      studying = { tab: 'teacher', notes: {}, id, course: d.course, unit: d.unit, recommended: d.recommended_unit, progress: d.progress, messages: d.messages, sub: d.subscription, pace: d.pace, plans: d.plans, enrollment: d.enrollment, costs: d.costs, passPercent: d.pass_percent, busy: false, quiz: null, result: null };
       renderStudy();
       markRead(id);
     } catch { if (my === C.state.rid) C.failed(); }
@@ -328,6 +370,37 @@
       <p class="hint">${esc(tr('sched_d'))} ${esc(tr('notif_off_note'))}</p></div>`;
   }
 
+  function practiceHome(s, locked) {
+    const p = s.progress.find((x) => x.unit_index === s.unit);
+    return `<div class="card"><h3>${esc(tr('practice_t'))}</h3><p>${esc(tr('practice_d'))}</p>
+      ${p && p.best_score ? `<p class="muted">${esc(tr('best_score'))}: <b>${esc(p.best_score)}%</b></p>` : ''}
+      <div class="ac-actions"><button class="btn" data-action="ac-quiz"${locked || s.busy ? ' disabled' : ''}>📝 ${esc(tr('quiz'))}</button>
+      <button class="btn alt" data-action="ac-quick" data-q="exercise"${locked || s.busy ? ' disabled' : ''}>✏️ ${esc(tr('q_exercise'))}</button></div></div>`;
+  }
+
+  function renderLessonTab(s, locked) {
+    const n = s.notes[s.unit];
+    if (n === undefined) { return `<div class="card"><p class="muted">…</p></div>`; }
+    if (!n) return `<div class="card"><h3>${esc(tr('notes_t'))}</h3><p class="muted">${esc(tr('notes_none'))}</p>
+      <button class="btn" data-action="ac-quick" data-q="begin"${locked || s.busy ? ' disabled' : ''}>🎓 ${esc(tr('start_teacher'))}</button></div>`;
+    return `<div class="card ac-notes"><h3>${esc(tr('notes_t'))}</h3><p class="hint">${esc(tr('notes_ai'))}</p>${renderText(n)}</div>`;
+  }
+
+  function renderTeacherTab(s, locked) {
+    const u = s.course.units[s.unit];
+    const capped = s.sub && s.sub.used_today >= s.sub.daily_cap;
+    const off = locked || s.busy ? ' disabled' : '';
+    return `<div class="ac-chat" id="ac-chat">
+        ${s.messages.length ? s.messages.map((m) => bubble(m)).join('') : `<div class="ac-empty"><p>${esc(lg(u.title))}</p><button class="btn" data-action="ac-begin"${locked ? ' disabled' : ''}>${esc(tr('today_lesson'))}</button></div>`}
+        ${s.busy ? `<div class="ac-bubble ai typing"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('tutor_thinking'))}</div>` : ''}
+      </div>
+      ${capped ? `<div class="card"><p>${esc(tr('err_daily_limit'))}</p></div>` : ''}
+      <div class="ac-quick">${['explain', 'example', 'exercise', 'correct', 'weak'].map((k) => `<button class="chip" data-action="ac-quick" data-q="${k}"${off}>${esc(tr('q_' + k))}</button>`).join('')}</div>
+      <div class="ac-input"><textarea id="ac-text" rows="2" maxlength="1500" placeholder="${esc(tr('type_here'))}"${off}></textarea>
+        <button class="btn" data-action="ac-send"${off}>${esc(tr('send'))}</button></div>
+      ${s.messages.length ? `<div class="ac-tools"><button class="chip" data-action="ac-begin"${off}>▶ ${esc(tr('today_lesson'))}</button></div>` : ''}`;
+  }
+
   function renderStudy() {
     const s = studying; if (!s) return;
     const u = s.course.units[s.unit];
@@ -335,32 +408,48 @@
     const active = !!s.sub;
     const capped = active && s.sub.used_today >= s.sub.daily_cap;
     const locked = !active || capped;
+    const tab = s.tab || 'teacher';
     let body;
-    if (s.result) body = renderResult(s);
-    else if (s.quiz) body = renderQuiz(s);
-    else {
-      body = `<div class="ac-teacher">🎓 <strong>${esc(s.course.teacher || '')}</strong> · ${esc(tr('virtual_teacher'))}</div><div class="ac-chat" id="ac-chat">
-        ${s.messages.length ? s.messages.map((m) => bubble(m)).join('') : `<div class="ac-empty"><p>${esc(lg(u.title))}</p><button class="btn" data-action="ac-begin"${locked ? ' disabled' : ''}>${esc(tr('today_lesson'))}</button></div>`}
-        ${s.busy ? `<div class="ac-bubble ai typing"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('tutor_thinking'))}</div>` : ''}
-      </div>
-      ${capped ? `<div class="card"><p>${esc(tr('err_daily_limit'))}</p></div>` : ''}
-      <div class="ac-input"><textarea id="ac-text" rows="2" maxlength="1500" placeholder="${esc(tr('type_here'))}"${locked || s.busy ? ' disabled' : ''}></textarea>
-        <button class="btn" data-action="ac-send"${locked || s.busy ? ' disabled' : ''}>${esc(tr('send'))}</button></div>
-      <div class="ac-tools">${s.messages.length ? `<button class="chip" data-action="ac-begin"${locked || s.busy ? ' disabled' : ''}>▶ ${esc(tr('today_lesson'))}</button>` : ''}
-        <button class="chip" data-action="ac-quiz"${locked || s.busy ? ' disabled' : ''}>📝 ${esc(tr('quiz'))}</button></div>`;
-    }
+    if (tab === 'lesson') body = renderLessonTab(s, locked);
+    else if (tab === 'practice') body = s.result ? renderResult(s) : s.quiz ? renderQuiz(s) : practiceHome(s, locked);
+    else body = renderTeacherTab(s, locked);
+    const left = active ? Math.max(0, Math.ceil((new Date(s.sub.ends_at) - Date.now()) / 86400000)) : 0;
+    const prog = s.progress.find((p) => p.unit_index === s.unit);
     C.view().innerHTML = `
       <a href="#/academy" class="muted">${esc(tr('back_academy'))}</a>
-      <div class="lesson-top"><h2>${esc(lg(s.course.title))}</h2></div>
-      ${active ? renderStatus(s) : `<div class="card"><h3>${esc(tr('plans_t'))}</h3><p class="muted">${esc(tr('no_credits'))}</p><p class="hint">${esc(tr('plans_sub'))}</p></div>${planCards(s.plans, s.id)}`}
-      <div class="ac-bar"><i style="width:${Math.round((mastered / s.course.units.length) * 100)}%"></i></div>
-      <div class="days ac-units">${s.course.units.map((x) => `<button class="chip${x.index === s.unit ? ' on' : ''}" data-action="ac-unit" data-unit="${x.index}">${statusOf(s, x.index) === 'mastered' ? '✓ ' : ''}${esc(x.index + 1)}</button>`).join('')}</div>
-      <h3>${esc(tr('unit'))} ${esc(s.unit + 1)}: ${esc(lg(u.title))}</h3>
+      <section class="ac-room-head"><h2>${esc(lg(s.course.title))}</h2>
+        <div class="meta"><span>🎓 ${esc(s.course.teacher || '')} · ${esc(tr('virtual_teacher'))}</span><span>${esc(mastered)}/${esc(s.course.units.length)} ${esc(tr('mastered'))}</span></div>
+        <div class="ac-bar"><i style="width:${Math.round((mastered / s.course.units.length) * 100)}%"></i></div></section>
+      ${active ? `<details class="card ac-subd"><summary>${esc(tr('my_sub'))} · <b>${esc(left)} ${esc(tr('days_left'))}</b> · ${esc(s.sub.used_today)}/${esc(s.sub.daily_cap)}</summary>${renderStatus(s)}</details>`
+        : `<div class="card"><h3>${esc(tr('plans_t'))}</h3><p class="muted">${esc(tr('no_credits'))}</p><p class="hint">${esc(tr('plans_sub'))}</p></div>${planCards(s.plans, s.id)}`}
+      <div class="days ac-units">${s.course.units.map((x) => `<button class="chip${x.index === s.unit ? ' on' : ''}" data-action="ac-unit" data-unit="${x.index}" aria-label="${esc(tr('unit'))} ${esc(x.index + 1)}">${statusOf(s, x.index) === 'mastered' ? '✓ ' : ''}${esc(x.index + 1)}</button>`).join('')}</div>
+      <h3 class="ac-unit-t">${esc(tr('unit'))} ${esc(s.unit + 1)}: ${esc(lg(u.title))}</h3>
+      <p class="muted ac-goal">${esc(tr('unit_goal'))}${esc(s.passPercent || 70)}${esc(tr('unit_goal_end'))}${prog && prog.best_score ? ` · ${esc(tr('best_score'))}: ${esc(prog.best_score)}%` : ''}</p>
+      <div class="ac-tabs" role="tablist">${['lesson', 'teacher', 'practice'].map((k) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-action="ac-tab" data-tab="${k}">${esc(tr('tab_' + k))}</button>`).join('')}</div>
       ${body}
-      <p class="hint">${esc(tr('ai_note'))}</p>`;
+      <p class="hint">${esc(tr('ai_caution'))}</p>`;
     const chat = $('#ac-chat'); if (chat) chat.scrollTop = chat.scrollHeight;
     const ta = $('#ac-text');
     if (ta) ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); } });
+    if (tab === 'lesson' && s.notes[s.unit] === undefined) loadNotes();
+  }
+
+  async function loadNotes() {
+    const s = studying; if (!s || !s.sub) { if (s) { s.notes[s.unit] = null; renderStudy(); } return; }
+    const unit = s.unit;
+    try {
+      const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/material?unit=${unit}`);
+      s.notes[unit] = r.material || null;
+    } catch { s.notes[unit] = null; }
+    if (studying === s && s.unit === unit) renderStudy();
+  }
+
+  const QUICK = { explain: 'm_explain', example: 'm_example', exercise: 'm_exercise', correct: 'm_correct', weak: 'm_weak' };
+  function quick(kind) {
+    const s = studying; if (!s || s.busy) return;
+    s.tab = 'teacher'; s.result = null;
+    if (kind === 'begin') { send(tr('today_msg')); return; }
+    if (QUICK[kind]) send(tr(QUICK[kind]));
   }
 
   async function saveSchedule(off) {
@@ -422,20 +511,29 @@
     const base = lang.split('-')[0].toLowerCase();
     return vs.find((v) => v.lang && v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase()) || vs.find((v) => v.lang && v.lang.toLowerCase().startsWith(base)) || null;
   }
+  function warmVoices() {
+    try { if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } } catch { /* optional */ }
+  }
   function speakMessage(mid) {
     const s = studying; if (!s) return;
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { C.toast(tr('no_audio'), true); return; }
-    if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return; }
     const msg = s.messages.find((m) => String(m.id) === String(mid)); if (!msg) return;
     const parts = speechParts(msg, s.course, C.state.lang).filter((x) => x.text);
-    let missing = false;
+    if (!parts.length) return;
+    // The list of voices is often empty in a phone WebView: still ask for the language and let the phone choose.
+    // The "no audio" message appears only if nothing starts, or the phone reports a real error.
+    let started = false; let failed = false;
+    const fail = () => { if (failed || started) return; failed = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } C.toast(tr('no_audio'), true); };
     parts.forEach((x) => {
       const u = new SpeechSynthesisUtterance(x.text.slice(0, 600));
       u.lang = x.lang; u.rate = s.course.speech ? 0.85 : 1;
-      const v = pickVoice(x.lang); if (v) u.voice = v; else if (s.course.speech) missing = true;
+      const v = pickVoice(x.lang); if (v) u.voice = v;
+      u.onstart = () => { started = true; };
+      u.onerror = (ev) => { if (ev && ev.error !== 'canceled' && ev.error !== 'interrupted') fail(); };
       speechSynthesis.speak(u);
     });
-    if (missing) C.toast(tr('no_audio'), true);
+    setTimeout(fail, 3500);
   }
 
   async function send(textOverride) {
@@ -460,6 +558,7 @@
 
   async function startQuiz() {
     const s = studying; if (!s || s.busy) return;
+    s.tab = 'practice';
     s.busy = true; C.toast(tr('tutor_thinking'));
     try {
       const r = await C.api(`/academy/enrollments/${encodeURIComponent(s.id)}/quiz`, { method: 'POST', body: { unitIndex: s.unit } });
@@ -508,7 +607,7 @@
 
   // ---------------------------------------------------------------- Wiring
   function init(ctx) {
-    C = ctx;
+    C = ctx; warmVoices();
     const a = C.actions;
     a['ac-enroll'] = (el) => enroll(el.dataset.course);
     a['ac-buy'] = (el) => buyPlan(el.dataset.enrollment, el.dataset.plan, el);
@@ -517,8 +616,10 @@
     a['ac-begin'] = () => send(tr('today_msg'));
     a['ac-send'] = () => send();
     a['ac-quiz'] = () => startQuiz();
+    a['ac-quick'] = (el) => quick(el.dataset.q);
+    a['ac-tab'] = (el) => { if (!studying) return; studying.tab = el.dataset.tab; renderStudy(); };
     a['ac-submit'] = () => submitQuiz();
-    a['ac-back-lesson'] = () => { if (studying) { studying.result = null; renderStudy(); } };
+    a['ac-back-lesson'] = () => { if (studying) { studying.result = null; studying.quiz = null; studying.tab = 'teacher'; renderStudy(); } };
     a['ac-unit'] = (el) => {
       if (!studying) return;
       const id = studying.id; studying.result = null; studying.quiz = null;

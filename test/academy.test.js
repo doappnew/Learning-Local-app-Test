@@ -369,6 +369,17 @@ async function main() {
     await sql("update ai_subscriptions set status = 'cancelled' where status = 'pending'");
   });
 
+  await t('lesson notes: read-only, need an active subscription, owner only, free of the daily cap', async () => {
+    const eid = (await call('GET', '/api/academy/me', { token: B.token })).data.enrollments.find((e) => e.course_id === 'math-foundations').id;
+    const used = (await call('GET', `/api/academy/enrollments/${eid}`, { token: B.token })).data.subscription.used_today;
+    const m = await call('GET', `/api/academy/enrollments/${eid}/material?unit=0`, { token: B.token });
+    assert.equal(m.status, 200); assert.ok(m.data.material === null || typeof m.data.material === 'string');
+    assert.equal((await call('GET', `/api/academy/enrollments/${eid}`, { token: B.token })).data.subscription.used_today, used);
+    assert.equal((await call('GET', `/api/academy/enrollments/${eid}/material?unit=99`, { token: B.token })).status, 400);
+    assert.equal((await call('GET', `/api/academy/enrollments/${eid}/material?unit=0`, { token: AD.token })).status, 404);
+    assert.equal((await call('GET', `/api/academy/enrollments/${eid}/material?unit=0`)).status, 401);
+  });
+
   await t('engine: Gemini client speaks the right protocol; provider is chosen from the environment', async () => {
     let seen;
     const fake = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bonjour' }, { text: 'Ada' }] } }] }) }; };
