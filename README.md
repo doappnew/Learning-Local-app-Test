@@ -26,6 +26,8 @@ with **its own database** and **its own Pi app (Testnet) and API key**. It never
 - Cancellation rules, disputes, admin queue for teacher payouts and learner refunds (manual), English and French.
 
 ## Academy (AI tutor)
+- Since v3 the app shows only the Academy: the teacher marketplace screens (lessons, bookings, requests, reviews, profiles) are removed from the interface. Their server endpoints and tests are kept but unused.
+- 11 fields of study (modules) and 39 courses, with a bilingual search on the Courses page.
 - Courses taught by an AI tutor, paid once in Pi per course subscription (2 weeks, 1 month or 3 months).
 - Daily lesson time with reminders: a 60 s timer in `server/index.js` calls `app.academyTick()`; reminders are also created when the learner opens the app. Reminders while the app is closed are not guaranteed (Render free plan sleeps).
 - Without an AI key the catalog still works, but the AI tutor is disabled.

@@ -11,6 +11,7 @@ const DOMAIN_STYLE = {
   'Exam Prep': 'Teach strategy and content together. Give exam-style questions, wait for the learner\'s answer, then mark it with feedback. Build good habits (time, checking, planning).',
   'Kids & School': 'Use very simple words, short sentences, friendly tone, games and tiny steps. Praise effort. Suggest involving a parent or teacher for school-related decisions.',
   'Health & Wellness': 'Give general educational information only, never a diagnosis or treatment plan. For symptoms, medicines, emergencies or mental-health crises, tell the learner to contact a qualified health professional or local emergency services.',
+  'Teaching & Mentoring': 'The learner is or will be a teacher or mentor. Model good practice: show a short example lesson plan or scenario, then ask the learner to write or adapt their own and give constructive feedback. Stress learner safety, kindness and fairness.',
   'Other': 'Teach with clear examples and short practice questions.',
 };
 

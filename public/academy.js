@@ -28,6 +28,8 @@
       sub_active: 'Active', notif_off_note: 'Reminders appear when the app is open. Phone notifications are not guaranteed in Pi Browser.',
       err_no_subscription: 'Your subscription is not active. Choose a plan.', err_daily_limit: 'You reached today\'s message limit for your plan. Come back tomorrow.', err_age_invalid: 'Please enter a valid age.',
       paid_sub: 'Payment received. Your course starts now!', enroll_first: 'Fill in your level and age first.',
+      mine_title: 'My courses', mine_empty: 'You have no course yet. Choose one to start.', all_modules: 'All modules', n_courses: 'courses', back_modules: '← All modules',
+      search_ph: 'Search a course…', no_match: 'No course matches your search.', all_fields: 'All fields of study', see_course: 'See the course',
       loading_err: 'Could not load this page.', retry: 'Retry', mastered: 'mastered', unit: 'Unit', home_card_t: 'Learning Local Academy',
       home_card_d: '31 courses. Subscribe once, learn daily with an AI teacher.', explore: 'Explore', preview_note: 'You can read the outline for free. Studying with the teacher needs a subscription.',
       err_ai_unavailable: 'The tutor is unavailable right now. You were not charged. Please try again.',
@@ -59,6 +61,8 @@
       sub_active: 'Actif', notif_off_note: 'Les rappels s\'affichent quand l\'application est ouverte. Les notifications du téléphone ne sont pas garanties dans Pi Browser.',
       err_no_subscription: 'Votre abonnement n\'est pas actif. Choisissez une formule.', err_daily_limit: 'Vous avez atteint la limite de messages du jour pour votre formule. Revenez demain.', err_age_invalid: 'Entrez un âge valide.',
       paid_sub: 'Paiement reçu. Votre cours commence maintenant !', enroll_first: 'Renseignez d\'abord votre niveau et votre âge.',
+      mine_title: 'Mes cours', mine_empty: 'Vous n\'avez pas encore de cours. Choisissez-en un pour commencer.', all_modules: 'Tous les modules', n_courses: 'cours', back_modules: '← Tous les modules',
+      search_ph: 'Chercher une filière…', no_match: 'Aucun cours ne correspond à votre recherche.', all_fields: 'Toutes les filières', see_course: 'Voir le cours',
       loading_err: 'Impossible de charger cette page.', retry: 'Réessayer', mastered: 'maîtrisées', unit: 'Unité', home_card_t: 'Académie Learning Local',
       home_card_d: '31 cours. Abonnez-vous une fois, apprenez chaque jour avec un enseignant IA.', explore: 'Découvrir', preview_note: 'Le programme se lit gratuitement. Étudier avec l\'enseignant demande un abonnement.',
       err_ai_unavailable: 'Le tuteur est indisponible pour le moment. Vous n\'avez pas été débité. Réessayez.',
@@ -68,12 +72,19 @@
   };
   const ICON = {
     'Languages': '🗣️', 'Math & Science': '🧮', 'Technology & Coding': '💻', 'Business & Finance': '📈', 'Arts & Music': '🎨',
-    'Trades & Skills': '🛠️', 'Exam Prep': '📝', 'Kids & School': '🎒', 'Health & Wellness': '🌿', 'Other': '✨',
+    'Trades & Skills': '🛠️', 'Exam Prep': '📝', 'Kids & School': '🎒', 'Health & Wellness': '🌿', 'Teaching & Mentoring': '🎓', 'Other': '✨',
   };
+  const DOMAIN_IMG = {
+    'Languages': 'languages', 'Math & Science': 'math-science', 'Technology & Coding': 'technology', 'Business & Finance': 'business',
+    'Arts & Music': 'arts-music', 'Trades & Skills': 'trades', 'Exam Prep': 'exam-prep', 'Kids & School': 'kids-school',
+    'Health & Wellness': 'health', 'Teaching & Mentoring': 'teaching', 'Other': 'other',
+  };
+  const PHOTO = new Set(['languages', 'math-science', 'arts-music', 'exam-prep', 'health', 'teaching']); // supplied pictures; the others are drawn artwork
+  const domImg = (d) => { const k = DOMAIN_IMG[d] || 'other'; return `/img/modules/${k}.${PHOTO.has(k) ? 'jpg' : 'svg'}`; };
   const DOMAIN_FR = {
     'Languages': 'Langues', 'Math & Science': 'Maths et sciences', 'Technology & Coding': 'Technologie et programmation',
     'Business & Finance': 'Commerce et finance', 'Arts & Music': 'Arts et musique', 'Trades & Skills': 'Métiers et savoir-faire',
-    'Exam Prep': 'Préparation aux examens', 'Kids & School': 'Enfants et école', 'Health & Wellness': 'Santé et bien-être', 'Other': 'Autres',
+    'Exam Prep': 'Préparation aux examens', 'Kids & School': 'Enfants et école', 'Health & Wellness': 'Santé et bien-être', 'Teaching & Mentoring': 'Enseigner et accompagner', 'Other': 'Autres',
   };
 
   let C = null; // context from app.js
@@ -122,10 +133,20 @@
 
   function courseCard(c, extra) {
     return `<a class="card ac-course" href="#/academy/course/${esc(c.id)}">
-      <div class="lesson-top"><h3>${esc(lg(c.title))}</h3><span class="tag">${esc(levelName(c.level))}</span></div>
+      <img class="ac-thumb" src="${esc(domImg(c.domain))}" alt="" loading="lazy" width="96" height="54">
+      <div class="ac-course-body"><div class="lesson-top"><h3>${esc(lg(c.title))}</h3><span class="tag">${esc(levelName(c.level))}</span></div>
       <p class="muted">${esc(lg(c.summary))}</p>
-      <div class="meta"><span>${esc(c.unit_count)} ${esc(tr('units'))}</span>${extra || ''}</div></a>`;
+      <div class="meta"><span>${esc(c.unit_count)} ${esc(tr('units'))}</span>${extra || ''}</div></div></a>`;
   }
+  // Module (domain) card with its illustration; used on the home page and the module list.
+  function moduleCard(d) {
+    return `<article class="module-card">
+      <a href="#/academy?domain=${encodeURIComponent(d.domain)}"><img src="${esc(domImg(d.domain))}" alt="" loading="lazy" width="400" height="225"></a>
+      <div class="module-body"><a class="module-title" href="#/academy?domain=${encodeURIComponent(d.domain)}"><b>${esc(domainName(d.domain))}</b><span>${esc(d.courses.length)} ${esc(tr('n_courses'))}</span></a>
+      <ul class="module-list">${d.courses.map((c) => `<li><a href="#/academy/course/${esc(c.id)}">${esc(lg(c.title))}</a></li>`).join('')}</ul></div></article>`;
+  }
+  const courseRow = (c) => `<a class="course-row" href="#/academy/course/${esc(c.id)}" data-search="${esc((c.title.en + ' ' + c.title.fr + ' ' + c.summary.en + ' ' + c.summary.fr + ' ' + c.domain + ' ' + (DOMAIN_FR[c.domain] || '')).toLowerCase())}">
+    <div><b>${esc(lg(c.title))}</b><span class="muted">${esc(lg(c.summary))}</span></div><div class="row-meta"><span class="tag">${esc(levelName(c.level))}</span><small>${esc(c.unit_count)} ${esc(tr('units'))}</small></div></a>`;
 
   const planName = (p) => tr('plan_' + p.id);
   const planLen = (p) => (p.days <= 14 ? tr('weeks2') : p.days <= 31 ? tr('month1') : tr('months3'));
@@ -159,24 +180,44 @@
   }
 
   // ---------------------------------------------------------------- Pages
-  async function pageAcademy() {
+  async function pageAcademy(domainParam) {
     studying = null;
     const my = C.state.rid;
     C.loading();
     try {
       const cat = await loadCatalog();
-      const me = C.state.user ? await C.api('/academy/me').catch(() => null) : null;
       if (my !== C.state.rid) return;
-      const enrolled = me ? me.enrollments : [];
-      const daysLeft = (sub) => Math.max(0, Math.ceil((new Date(sub.ends_at) - Date.now()) / 86400000));
+      const dom = domainParam ? cat.domains.find((d) => d.domain === decodeURIComponent(domainParam)) : null;
       C.view().innerHTML = `
-        <section class="ac-hero"><h1>🎓 ${esc(tr('title'))}</h1><p>${esc(tr('sub'))}</p><p class="ac-note">${esc(tr('ai_note'))}</p></section>
-        ${C.state.user ? '' : `<div class="card"><p>${esc(tr('sign_in_needed'))}</p><button class="btn" data-action="sign-in">${esc(tr('sign_in'))}</button></div>`}
-        ${enrolled.length ? `<div class="section-head"><h2>${esc(tr('my_courses'))}</h2></div>${enrolled.map((e) => `<a class="card" href="#/academy/study/${esc(e.id)}">
-          <div class="lesson-top"><h3>${esc(lg(e.title))}</h3><span class="tag ${e.subscription ? 'ok' : ''}">${e.subscription ? esc(daysLeft(e.subscription)) + ' ' + esc(tr('days_left')) : esc(tr('expired'))}</span></div>
+        <section class="ac-hero"><h1>🎓 ${esc(tr('title'))}</h1><p>${esc(tr('sub'))}</p></section>
+        ${dom ? `<a href="#/academy" class="muted">${esc(tr('back_modules'))}</a>
+          <div class="module-head"><img src="${esc(domImg(dom.domain))}" alt="" width="400" height="225"><h2>${esc(ICON[dom.domain] || '')} ${esc(domainName(dom.domain))}</h2></div>
+          ${dom.courses.map((c) => courseCard(c)).join('')}`
+    : `<input id="ac-search" class="ac-search" type="search" placeholder="${esc(tr('search_ph'))}" aria-label="${esc(tr('search_ph'))}">
+        <div id="ac-fields">${cat.domains.map((d) => `<section class="field-sec" data-domain="${esc(d.domain)}">
+          <div class="field-head"><img src="${esc(domImg(d.domain))}" alt="" width="64" height="36"><h2>${esc(ICON[d.domain] || '')} ${esc(domainName(d.domain))} <small>${esc(d.courses.length)}</small></h2></div>
+          ${d.courses.map(courseRow).join('')}</section>`).join('')}</div>
+        <p id="ac-nomatch" class="muted" hidden>${esc(tr('no_match'))}</p>`}
+        <p class="hint">${esc(tr('ai_note'))}</p>`;
+    } catch { if (my === C.state.rid) C.failed(); }
+  }
+
+  async function pageMine() {
+    studying = null;
+    const my = C.state.rid;
+    if (!C.state.user) { C.view().innerHTML = `<div class="empty"><p>${esc(tr('sign_in_needed'))}</p><button class="btn" data-action="sign-in">${esc(tr('sign_in'))}</button></div>`; return; }
+    C.loading();
+    try {
+      const me = await C.api('/academy/me');
+      if (my !== C.state.rid) return;
+      const daysLeft = (sub) => Math.max(0, Math.ceil((new Date(sub.ends_at) - Date.now()) / 86400000));
+      C.view().innerHTML = `<h1>${esc(tr('mine_title'))}</h1>
+        ${me.enrollments.length ? me.enrollments.map((e) => `<a class="card ac-course" href="#/academy/study/${esc(e.id)}">
+          <img class="ac-thumb" src="${esc(domImg(e.domain))}" alt="" loading="lazy" width="96" height="54">
+          <div class="ac-course-body"><div class="lesson-top"><h3>${esc(lg(e.title))}</h3><span class="tag ${e.subscription ? 'ok' : ''}">${e.subscription ? esc(daysLeft(e.subscription)) + ' ' + esc(tr('days_left')) : esc(tr('expired'))}</span></div>
           <div class="ac-bar"><i style="width:${esc(e.percent)}%"></i></div>
-          <div class="meta"><span>${esc(e.mastered)}/${esc(e.unit_count)} ${esc(tr('mastered'))}</span><span>${esc(e.subscription ? tr('continue') : tr('choose_plan'))} →</span></div></a>`).join('')}` : ''}
-        ${cat.domains.map((d) => `<div class="section-head"><h2>${esc(ICON[d.domain] || '')} ${esc(domainName(d.domain))}</h2></div>${d.courses.map((c) => courseCard(c)).join('')}`).join('')}`;
+          <div class="meta"><span>${esc(e.mastered)}/${esc(e.unit_count)} ${esc(tr('mastered'))}</span><span>${esc(e.subscription ? tr('continue') : tr('choose_plan'))} →</span></div></div></a>`).join('')
+    : `<div class="empty"><p>${esc(tr('mine_empty'))}</p><a class="btn" href="#/academy">${esc(tr('all_modules'))}</a></div>`}`;
     } catch { if (my === C.state.rid) C.failed(); }
   }
 
@@ -415,6 +456,17 @@
     a['ac-report'] = (el) => reportMessage(el.dataset.mid);
     a['ac-report-send'] = (el) => sendReport(el.dataset.mid);
     startPolling();
+    document.addEventListener('input', (ev) => {
+      if (!ev.target || ev.target.id !== 'ac-search') return;
+      const qv = ev.target.value.trim().toLowerCase();
+      let any = false;
+      document.querySelectorAll('#ac-fields .field-sec').forEach((sec) => {
+        let n = 0;
+        sec.querySelectorAll('.course-row').forEach((r) => { const ok = !qv || r.dataset.search.includes(qv); r.hidden = !ok; if (ok) n += 1; });
+        sec.hidden = n === 0; if (n) any = true;
+      });
+      const nm = document.getElementById('ac-nomatch'); if (nm) nm.hidden = any;
+    });
     document.addEventListener('change', (ev) => {
       const el = ev.target;
       if (el && el.dataset && el.dataset.q !== undefined && el.type === 'radio' && studying && studying.quiz) {
@@ -427,7 +479,8 @@
 
   function routes() {
     return [
-      [/^#\/academy$/, () => pageAcademy(), 'academy'],
+      [/^#\/academy(?:\?domain=([^&]+))?$/, (m) => pageAcademy(m[1]), 'academy'],
+      [/^#\/academy\/mine$/, () => pageMine(), 'mine'],
       [/^#\/academy\/course\/([a-z0-9-]{3,60})$/, (m) => pageCourse(m[1]), 'academy'],
       [/^#\/academy\/study\/([0-9a-f-]{36})(?:\?unit=(\d{1,2}))?$/i, (m) => pageStudy(m[1], m[2]), 'academy'],
     ];
@@ -438,5 +491,5 @@
     return `<a class="card ac-promo" href="#/academy"><div class="ic">🎓</div><div><h3>${esc(tr('home_card_t'))}</h3><p class="muted">${esc(tr('home_card_d'))}</p></div><span class="btn small alt">${esc(tr('explore'))}</span></a>`;
   }
 
-  window.LLAcademy = { init, routes, homeCard };
+  window.LLAcademy = { init, routes, homeCard, moduleCard, tr: (k) => (C ? tr(k) : k) };
 })();

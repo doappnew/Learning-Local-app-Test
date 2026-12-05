@@ -2,7 +2,8 @@
 /* Extra translations for the v2 features (booking, profiles, geography, disputes). Merged by app.js. */
 window.LL_I18N_EXTRA = {
   en: {
-    nav_academy: 'Academy',
+    nav_academy: 'Courses',
+    nav_mine: 'My courses',
     why_title: 'Why Learning Local',
     why1_t: 'Learn close to home', why1_d: 'Find teachers in your city and meet in person or online.',
     why2_t: 'Pay in Pi, track every step', why2_d: 'Each lesson shows its status: pending, paid, confirmed, completed, teacher paid, cancelled or refunded.',
@@ -48,7 +49,8 @@ window.LL_I18N_EXTRA = {
     err_not_completed: 'You can review a lesson once it is completed.', err_slot_invalid: 'Please choose a time slot.', err_reason_length: 'Please describe the problem (5 to 800 characters).',
   },
   fr: {
-    nav_academy: 'Académie',
+    nav_academy: 'Cours',
+    nav_mine: 'Mes cours',
     why_title: 'Pourquoi Learning Local',
     why1_t: 'Apprenez près de chez vous', why1_d: 'Trouvez des professeurs dans votre ville, en personne ou en ligne.',
     why2_t: 'Payez en Pi, suivez chaque étape', why2_d: 'Chaque cours affiche son statut : en attente, payé, confirmé, terminé, professeur payé, annulé ou remboursé.',

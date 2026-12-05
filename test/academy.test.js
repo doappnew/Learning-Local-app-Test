@@ -38,7 +38,8 @@ async function main() {
 
   await t('catalog: curriculum complete, three plans, no tutor-only fields', async () => {
     assert.ok(COURSES.length >= 30);
-    assert.equal(new Set(COURSES.map((c) => c.domain)).size, 10);
+    assert.equal(new Set(COURSES.map((c) => c.domain)).size, 11);
+    for (const id of ['chinese-a1', 'spanish-a1', 'ai-literacy', 'office-skills', 'video-editing', 'screen-printing', 'lesson-planning', 'learner-mentoring']) assert.ok(COURSE_BY_ID[id], id);
     for (const c of COURSES) for (const u of c.units) assert.ok(u.title.en && u.title.fr && u.focus, `${c.id}#${u.index}`);
     const r = await call('GET', '/api/academy/catalog');
     assert.equal(r.status, 200);

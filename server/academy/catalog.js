@@ -4,7 +4,7 @@
 // Entry format for units: 'English title|Titre français|focus sent to the tutor (English)'.
 
 const DOMAINS = ['Languages', 'Math & Science', 'Technology & Coding', 'Business & Finance', 'Arts & Music',
-  'Trades & Skills', 'Exam Prep', 'Kids & School', 'Health & Wellness', 'Other'];
+  'Trades & Skills', 'Exam Prep', 'Kids & School', 'Health & Wellness', 'Teaching & Mentoring', 'Other'];
 
 const RAW = [
   // ---------------------------------------------------------------- Languages
@@ -299,6 +299,97 @@ const RAW = [
       'Connection and support|Liens et soutien|talking to others, asking for help',
       'Calming skills|Techniques d\'apaisement|breathing, grounding, journaling',
       'When to seek help|Quand demander de l\'aide|warning signs, talking to a professional',
+    ]],
+
+  // ---------------------------------------------------------------- Added modules
+  ['chinese-a1', 'Languages', 'beginner', 'Chinese (Mandarin) for beginners (A1)|Chinois (mandarin) pour débutants (A1)',
+    'Pronunciation, tones, first characters and daily phrases.|Prononciation, tons, premiers caractères et phrases du quotidien.', [
+      'Pinyin and the four tones|Le pinyin et les quatre tons|initials, finals, tone marks, tone practice with minimal pairs',
+      'Greetings and introductions|Salutations et présentations|nihao, names, nationalities, polite phrases, basic sentence order',
+      'Numbers, dates and money|Nombres, dates et argent|numbers 1-100, days, months, prices, measure words introduction',
+      'Family and people|Famille et personnes|family terms, de for possession, describing people',
+      'Food and ordering|Nourriture et commandes|common foods, want/would like, ordering and paying',
+      'Places and directions|Lieux et directions|location words, zai, asking and giving simple directions',
+      'First characters|Premiers caractères|stroke order, radicals, 30 very common characters and how to remember them',
+      'Everyday conversations|Conversations du quotidien|putting phrases together in short dialogues, listening practice',
+    ]],
+  ['spanish-a1', 'Languages', 'beginner', 'Spanish for beginners (A1)|Espagnol pour débutants (A1)',
+    'First words, greetings and everyday sentences.|Premiers mots, salutations et phrases du quotidien.', [
+      'Alphabet, sounds and greetings|Alphabet, sons et salutations|pronunciation rules, greetings, names, polite phrases',
+      'Ser and estar|Ser et estar|present tense of ser and estar, when to use each',
+      'Numbers, days and time|Nombres, jours et heure|numbers 0-100, days, months, telling the time',
+      'Family and describing people|Famille et description|gender and number of nouns and adjectives, possessives',
+      'Regular verbs in the present|Verbes réguliers au présent|-ar, -er, -ir verbs, daily routine',
+      'Food, shopping and prices|Nourriture, achats et prix|ordering food, quantities, prices, gustar',
+      'Places and directions|Lieux et directions|hay, prepositions of place, asking the way, ir a + infinitive',
+      'Everyday conversations|Conversations du quotidien|short dialogues at a shop, cafe and with new people',
+    ]],
+  ['ai-literacy', 'Technology & Coding', 'beginner', 'Understanding Artificial Intelligence|Comprendre l\'intelligence artificielle',
+    'What AI is, how it works, how to use it well and safely.|Ce qu\'est l\'IA, comment elle fonctionne, comment l\'utiliser bien et en sécurité.', [
+      'What is AI?|Qu\'est-ce que l\'IA ?|intelligence vs automation, examples in daily life, a short honest history',
+      'How machines learn|Comment les machines apprennent|data, patterns, training, prediction explained without maths',
+      'Chatbots and language models|Chatbots et modèles de langage|how they generate text, why they can be wrong, hallucinations',
+      'Using AI well: asking good questions|Bien utiliser l\'IA : poser de bonnes questions|clear prompts, giving context, checking answers, iterating',
+      'AI for study and work|L\'IA pour étudier et travailler|summarising, drafting, translating, planning, with human review',
+      'Risks, privacy and ethics|Risques, vie privée et éthique|bias, personal data, deepfakes, scams, responsible use',
+      'AI and jobs|L\'IA et les métiers|tasks that change, skills that remain valuable, how to prepare',
+    ]],
+  ['office-skills', 'Technology & Coding', 'beginner', 'Computer skills for work (Word, Excel, email)|Informatique au travail (Word, Excel, e-mail)',
+    'Documents, spreadsheets and professional email.|Documents, tableurs et e-mail professionnel.', [
+      'The computer, files and folders|L\'ordinateur, fichiers et dossiers|operating system basics, saving, organising, backups',
+      'Word processing basics|Traitement de texte|typing, formatting, styles, tables, saving as PDF',
+      'Writing a professional document|Rédiger un document professionnel|letters, CV, reports, layout and proofreading',
+      'Spreadsheets: first steps|Tableur : premiers pas|cells, rows, columns, entering data, simple formatting',
+      'Formulas and functions|Formules et fonctions|sum, average, min, max, if, cell references',
+      'Charts and simple analysis|Graphiques et analyse simple|making a chart, sorting, filtering, reading results',
+      'Email and online safety|E-mail et sécurité en ligne|writing good emails, attachments, spotting phishing, passwords',
+      'Presentations|Présentations|slides that communicate, structure, images, delivering a talk',
+    ]],
+  ['video-editing', 'Arts & Music', 'beginner', 'Video editing (montage) for beginners|Montage vidéo pour débutants',
+    'Plan, cut and finish a clear video with sound and titles.|Préparer, couper et finaliser une vidéo claire avec son et titres.', [
+      'How video works|Comment fonctionne la vidéo|frames, resolution, aspect ratio, formats, file sizes',
+      'Planning and filming|Préparer et filmer|story idea, shot types, light, steady shots, clean audio',
+      'The editing workspace|L\'espace de montage|importing, timeline, tracks, playback, saving a project',
+      'Cutting and pacing|Couper et rythmer|trimming, cuts, rhythm, removing mistakes, transitions that help',
+      'Sound and music|Son et musique|dialogue levels, background music, noise, using only music you have the right to use',
+      'Titles, text and colour|Titres, texte et couleur|readable titles, subtitles, simple colour correction',
+      'Exporting and sharing|Exporter et partager|export settings for phone and web, compression, thumbnails',
+      'A complete mini project|Un mini projet complet|from idea to finished one-minute video',
+    ]],
+  ['screen-printing', 'Trades & Skills', 'beginner', 'Screen printing (sérigraphie)|Sérigraphie',
+    'Design, prepare a screen and print on fabric and paper.|Concevoir, préparer un cadre et imprimer sur tissu et papier.', [
+      'What is screen printing?|Qu\'est-ce que la sérigraphie ?|how the process works, products, small business uses',
+      'Tools, materials and safety|Outils, matériel et sécurité|screens, mesh count, squeegee, inks, emulsion, ventilation, protective gear, safe waste disposal',
+      'Preparing a design|Préparer un motif|simple one-colour designs, contrast, positive film, sizes',
+      'Coating and exposing a screen|Enduire et insoler un cadre|emulsion coating, drying, exposure, washing out, common faults',
+      'Preparing the print station|Préparer le poste d\'impression|registration, off-contact, ink amount, test prints',
+      'Printing technique|Technique d\'impression|pressure, angle, flooding, clean prints, printing on T-shirts and paper',
+      'Curing, cleaning and fixing faults|Fixation, nettoyage et défauts|heat curing, washing screens, reclaiming, troubleshooting',
+      'Pricing and starting small|Fixer ses prix et démarrer|costing materials and time, pricing, first customers',
+    ]],
+  ['lesson-planning', 'Teaching & Mentoring', 'intermediate', 'Preparing a course and a lesson|Préparer un cours et une leçon',
+    'For teachers: plan clear lessons and a coherent course.|Pour les enseignants : planifier des leçons claires et un cours cohérent.', [
+      'Know your learners|Connaître ses apprenants|levels, needs, prior knowledge, motivation',
+      'Learning objectives|Objectifs d\'apprentissage|writing clear, measurable objectives, from knowing to applying',
+      'Designing a course|Concevoir un cours|course outline, sequencing, pacing over weeks, prerequisites',
+      'Structuring a lesson|Structurer une leçon|opening, presentation, practice, check, closing, timing',
+      'Explaining well|Bien expliquer|examples, analogies, step by step, questioning, avoiding overload',
+      'Activities and practice|Activités et pratique|exercises, group work, feedback, differentiation',
+      'Assessment and feedback|Évaluation et retours|quizzes, rubrics, marking fairly, useful comments',
+      'Classroom management|Gestion de classe|routines, attention, behaviour, inclusion',
+      'Reflecting and improving|Réfléchir et s\'améliorer|learning from results, adjusting the next lesson',
+    ]],
+  ['learner-mentoring', 'Teaching & Mentoring', 'intermediate', 'Guiding a learner from start to success|Accompagner un élève du début à la réussite',
+    'For mentors and coaches: support a learner step by step.|Pour les accompagnateurs : soutenir un élève pas à pas.', [
+      'The role of a mentor|Le rôle de l\'accompagnateur|supporting vs doing for them, boundaries, trust',
+      'First meeting and diagnosis|Premier entretien et diagnostic|understanding situation, strengths, gaps, expectations',
+      'Setting goals and a plan|Fixer des objectifs et un plan|SMART goals, milestones, a weekly routine',
+      'Building study habits|Construire de bonnes habitudes d\'étude|time management, focus, revision methods, sleep and health',
+      'Motivation and confidence|Motivation et confiance|praise that works, handling failure, growth mindset',
+      'Following progress|Suivre les progrès|checkpoints, simple records, adjusting the plan',
+      'Working with parents and teachers|Travailler avec parents et enseignants|communication, shared goals, respecting privacy',
+      'Safeguarding and ethics|Protection et éthique|protecting learners, confidentiality, knowing your limits, when to refer',
+      'Finishing well|Bien terminer|celebrating results, next steps, independence',
     ]],
 
   // ---------------------------------------------------------------- Other
