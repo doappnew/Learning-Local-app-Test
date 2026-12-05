@@ -105,3 +105,8 @@ Files to MERGE (do not overwrite blindly: the repos have their own fixes, e.g. i
 - `public/styles.css`: `.ac-stage`, `.ac-captions`, `.ac-history` (appended at the end).
 - `server/academy/routes.js`: `TTS_DAILY_MAX` 40 -> 150 (several chunks per lesson).
 - No database change, no change to payment/auth.
+- v13b: routes.js now logs status/name/message of failed chat, tts and stt (no secrets) to diagnose Gemini errors.
+
+## v14 — Room layout
+- public/academy.js renderTeacherTab: one coloured block per tool (stage navy, microphone orange, written question green, quick requests amber, written conversation grey), with titles and short help; strings sec_*.
+- public/styles.css: v14 block appended at the end. No server or DB change.

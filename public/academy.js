@@ -36,6 +36,7 @@
       mic_too_short: 'The recording was too short. Press the microphone, speak, then press Stop.', mic_transcribing: 'Listening to your question…', mic_nothing: 'I could not hear any speech. Try again, closer to the microphone.', stt_failed: 'Your voice message could not be processed. Try again or type your question.',
       voice_on: 'Spoken answers: on', voice_off: 'Spoken answers: off',
       listen: 'Listen',
+      sec_mic: 'Speak to the teacher', sec_mic_h: 'Press the microphone, ask your question aloud, then press Stop.', sec_ask: 'Write a question', sec_ask_h: 'Type your answer or question, then send.', sec_quick: 'Quick requests', sec_quick_h: 'One tap to ask the teacher.', sec_text_h: '(optional)',
       stage_title: 'Classroom', stage_start: 'Start the course', stage_listen: 'Listen to the lesson', stage_pause: 'Pause', stage_resume: 'Resume', stage_replay: 'Replay', stage_text: 'All text', stage_prep: 'The teacher is preparing the lesson…', stage_loading: 'Preparing the voice…', stage_live: 'Speaking…', stage_paused: 'Paused — press Resume', stage_done: 'Lesson finished. Ask a question or continue.', stage_hist: 'Written conversation',
       tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
       q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
@@ -92,6 +93,7 @@
       mic_too_short: 'L\'enregistrement était trop court. Appuyez sur le micro, parlez, puis appuyez sur Arrêter.', mic_transcribing: 'J\'écoute votre question…', mic_nothing: 'Je n\'ai entendu aucune parole. Réessayez, plus près du micro.', stt_failed: 'Votre message vocal n\'a pas pu être traité. Réessayez ou écrivez votre question.',
       voice_on: 'Réponses parlées : activées', voice_off: 'Réponses parlées : désactivées',
       listen: 'Écouter',
+      sec_mic: 'Parler à l\'enseignant', sec_mic_h: 'Appuyez sur le micro, posez votre question à voix haute, puis sur Stop.', sec_ask: 'Écrire une question', sec_ask_h: 'Tapez votre réponse ou votre question, puis envoyez.', sec_quick: 'Demandes rapides', sec_quick_h: 'Un appui pour demander à l\'enseignant.', sec_text_h: '(facultatif)',
       stage_title: 'Salle de classe', stage_start: 'Démarrer le cours', stage_listen: 'Écouter la leçon', stage_pause: 'Pause', stage_resume: 'Reprendre', stage_replay: 'Réécouter', stage_text: 'Tout le texte', stage_prep: 'L\'enseignant prépare la leçon…', stage_loading: 'Préparation de la voix…', stage_live: 'Parle…', stage_paused: 'En pause — appuyez sur Reprendre', stage_done: 'Leçon terminée. Posez une question ou continuez.', stage_hist: 'Conversation écrite',
       tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
       q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
@@ -426,18 +428,18 @@
     const u = s.course.units[s.unit];
     const capped = s.sub && s.sub.used_today >= s.sub.daily_cap;
     const off = locked || s.busy ? ' disabled' : '';
+    const sec = (cls, icon, title, help, inner) => `<section class="ac-sec ${cls}"><header><span class="ic" aria-hidden="true">${icon}</span><div><h4>${esc(tr(title))}</h4><p>${esc(tr(help))}</p></div></header>${inner}</section>`;
     return `${stageHtml(s, locked)}
-      <details class="ac-history"><summary>💬 ${esc(tr('stage_hist'))}</summary><div class="ac-chat" id="ac-chat">
-        ${s.messages.length ? s.messages.map((m) => bubble(m)).join('') : `<div class="ac-empty"><p>${esc(lg(u.title))}</p><button class="btn" data-action="ac-begin"${locked ? ' disabled' : ''}>${esc(tr('today_lesson'))}</button></div>`}
-        ${s.busy ? `<div class="ac-bubble ai typing"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('tutor_thinking'))}</div>` : ''}
-      </div></details>
       ${capped ? `<div class="card"><p>${esc(tr('err_daily_limit'))}</p></div>` : ''}
-      <div class="ac-quick">${['explain', 'example', 'exercise', 'correct', 'weak'].map((k) => `<button class="chip" data-action="ac-quick" data-q="${k}"${off}>${esc(tr('q_' + k))}</button>`).join('')}</div>
-      <div class="ac-input"><textarea id="ac-text" rows="2" maxlength="1500" placeholder="${esc(tr('type_here'))}"${off}></textarea>
-        <button class="btn" data-action="ac-send"${off}>${esc(tr('send'))}</button></div>
-      <div class="ac-voicebar"><button class="btn alt" id="ac-mic" data-action="ac-mic"${locked ? ' disabled' : ''}>🎤 ${esc(tr('mic_start'))}</button>
-        <button class="chip${s.voiceMode !== false ? ' on' : ''}" data-action="ac-voice" aria-pressed="${s.voiceMode !== false ? 'true' : 'false'}">🎧 ${esc(tr(s.voiceMode !== false ? 'voice_on' : 'voice_off'))}</button></div>
-      ${s.messages.length ? `<div class="ac-tools"><button class="chip" data-action="ac-begin"${off}>▶ ${esc(tr('today_lesson'))}</button></div>` : ''}`;
+      ${sec('sec-mic', '🎤', 'sec_mic', 'sec_mic_h', `<div class="ac-voicebar"><button class="btn" id="ac-mic" data-action="ac-mic"${locked ? ' disabled' : ''}>🎤 ${esc(tr('mic_start'))}</button>
+        <button class="chip${s.voiceMode !== false ? ' on' : ''}" data-action="ac-voice" aria-pressed="${s.voiceMode !== false ? 'true' : 'false'}">🎧 ${esc(tr(s.voiceMode !== false ? 'voice_on' : 'voice_off'))}</button></div>`)}
+      ${sec('sec-ask', '✍️', 'sec_ask', 'sec_ask_h', `<div class="ac-input"><textarea id="ac-text" rows="3" maxlength="1500" placeholder="${esc(tr('type_here'))}"${off}></textarea>
+        <button class="btn" data-action="ac-send"${off}>${esc(tr('send'))}</button></div>`)}
+      ${sec('sec-quick', '⚡', 'sec_quick', 'sec_quick_h', `<div class="ac-quick">${['explain', 'example', 'exercise', 'correct', 'weak'].map((k) => `<button class="chip" data-action="ac-quick" data-q="${k}"${off}>${esc(tr('q_' + k))}</button>`).join('')}</div>`)}
+      <section class="ac-sec sec-text"><details class="ac-history"><summary><span class="ic" aria-hidden="true">💬</span> ${esc(tr('stage_hist'))} <small>${esc(tr('sec_text_h'))}</small></summary><div class="ac-chat" id="ac-chat">
+        ${s.messages.length ? s.messages.map((m) => bubble(m)).join('') : `<div class="ac-empty"><p>${esc(lg(u.title))}</p></div>`}
+        ${s.busy ? `<div class="ac-bubble ai typing"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('tutor_thinking'))}</div>` : ''}
+      </div></details></section>`;
   }
 
   function renderStudy() {

@@ -279,7 +279,7 @@ function mountAcademy(ctx) {
     try {
       const audio = await claude.speak(parts.join('\n'), { voice: voiceFor(teacherOf(course, st)) });
       res.set('content-type', 'audio/wav').set('cache-control', 'private, no-store').send(audio);
-    } catch (err) { ttsDaily.set(key, used); throw new HttpError(503, 'tts_unavailable'); }
+    } catch (err) { console.error('academy tts failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : ''); ttsDaily.set(key, used); throw new HttpError(503, 'tts_unavailable'); }
   }));
 
   // The learner speaks: the recording is turned into text, then sent to the teacher like a typed message (which is what counts
@@ -304,7 +304,7 @@ function mountAcademy(ctx) {
     try {
       const text = (await claude.transcribe({ audio, mime })).slice(0, 1500);
       res.json({ text });
-    } catch (err) { sttDaily.set(key, used); throw new HttpError(503, 'stt_unavailable'); }
+    } catch (err) { console.error('academy stt failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : ''); sttDaily.set(key, used); throw new HttpError(503, 'stt_unavailable'); }
   }));
 
   // ---------------------------------------------------------------- Tutor chat
@@ -351,7 +351,7 @@ function mountAcademy(ctx) {
       if (userMsgId) await q('delete from ai_messages where id = $1', [userMsgId]).catch(() => {});
       await refund(e, COST.chat);
       if (err instanceof HttpError) throw err;
-      console.error('academy chat failed', err && err.status);
+      console.error('academy chat failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : '');
       throw new HttpError(502, 'ai_unavailable');
     }
   }));

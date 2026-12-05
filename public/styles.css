@@ -398,3 +398,20 @@ input, select, textarea { font-size: 16px; } /* no automatic zoom on phones */
 .ac-stage .chip.on { background: #fff; color: #0b2447; }
 .ac-stage-msg { margin: 6px 0 12px; }
 .ac-history { margin: 8px 0; } .ac-history summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+/* v14 — room layout: one coloured block per tool, more air */
+.ac-stage { margin: 14px 0 18px; padding: 16px; }
+.ac-captions { min-height: 140px; }
+.ac-sec { background: #fff; border: 1px solid var(--line); border-left-width: 8px; border-radius: 16px; padding: 14px; margin: 0 0 18px; box-shadow: 0 2px 8px rgba(11,36,71,.06); }
+.ac-sec > header { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
+.ac-sec .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 1.2rem; flex: none; }
+.ac-sec h4 { margin: 0; font-size: 1.05rem; } .ac-sec header p { margin: 2px 0 0; font-size: .88rem; color: #51606f; }
+.sec-mic { border-left-color: #e8590c; background: #fff7f0; } .sec-mic .ic { background: #ffe3d0; }
+.sec-ask { border-left-color: #0f766e; background: #f1fbf9; } .sec-ask .ic { background: #cdf0ea; }
+.sec-quick { border-left-color: #d99a00; background: #fffbea; } .sec-quick .ic { background: #fdeeb3; }
+.sec-text { border-left-color: #64748b; background: #f6f8fa; } .sec-text .ic { display: inline-grid; width: 30px; height: 30px; background: #e2e8f0; margin-right: 6px; vertical-align: middle; }
+.sec-text summary small { font-weight: 400; color: #64748b; }
+.sec-mic .ac-voicebar { margin-top: 0; } .sec-mic #ac-mic { background: #e8590c; color: #fff; border-color: #e8590c; min-width: 190px; min-height: 52px; font-size: 1.05rem; }
+.sec-mic #ac-mic.rec { background: #b42318; border-color: #b42318; }
+.sec-ask .ac-input { margin-top: 0; } .sec-ask .btn { background: #0f766e; color: #fff; }
+.sec-quick .ac-quick { padding: 0 0 4px; flex-wrap: wrap; overflow: visible; } .sec-quick .chip { flex: none; background: #fff; border-color: #d99a00; }
+.ac-tabs { margin: 14px 0 16px; } .ac-units { margin-bottom: 8px; }
