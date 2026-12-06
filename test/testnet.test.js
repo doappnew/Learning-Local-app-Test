@@ -232,7 +232,7 @@ async function main() {
     assert.match(w, /navigator\.webdriver/); assert.match(w, /sessionStorage/); assert.match(w, /\/api\/consent/); assert.match(w, /gt-go/); assert.match(w, /welcome-bg\.jpg/); assert.match(w, /montserrat-800/); assert.match(w, /introTitle/); assert.match(w, /id = 'signlock'/); assert.match(w, /data-action="sign-in"/); assert.match(w, /ll_token/); assert.match(w, /introLead/); assert.equal(/data-doc="privacy"[^`]*flow/.test(w), false); assert.match(w, /gt-slide/);
     assert.match(w, /data-doc="privacy"/); assert.match(w, /data-doc="terms"/); assert.equal(/href="#\/guide"/.test(w), false, 'the welcome page only links to the legal texts');
     assert.match(w, /scrollTop/); assert.match(w, /disabled/); // the accept button stays disabled until the end of the text and the box is ticked
-    const en = w.split('    en: {')[1].split('    fr: {')[0]; const fr = w.split('    fr: {')[1].split('  };')[0];
+    const tx = w.split('const TX = {')[1]; const en = tx.split('    en: {')[1].split('    fr: {')[0]; const fr = tx.split('    fr: {')[1].split('  };')[0];
     for (const k of ['privacy', 'terms', 'step', 'back', 'cont', 'hint', 'ready', 'check', 'accept', 'loading', 'fail', 'retry', 'tap']) { assert.ok(new RegExp(`${k}:`).test(en), 'en ' + k); assert.ok(new RegExp(`${k}:`).test(fr), 'fr ' + k); }
     assert.equal(/FCFA|7c3aed|8b5cf6|6d28d9/i.test(w + css.slice(css.indexOf('/* v27'))), false);
     const g = pub('guide.js'); const ge = g.split('    en: {')[1].split('    fr: {')[0]; const gf = g.split('    fr: {')[1];
