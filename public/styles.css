@@ -723,3 +723,21 @@ main, #view { padding-bottom: 96px; }
 .tabs svg { width: 21px !important; height: 21px !important; }
 .tabs a.active svg { width: 28px !important; height: 28px !important; padding: 3px !important; margin: -3px 0 -2px !important; }
 main, #view { padding-bottom: 76px; }
+/* v42: classroom - avatar, countdown, calling button, readable board, full-screen class */
+.ac-stage, .ac-board, .ac-captions { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif; }
+.ac-avatar { width: 48px; height: 48px; padding: 0; overflow: hidden; background: none; border: 2px solid #f6be43; box-shadow: 0 2px 10px rgba(0,0,0,.3); flex: none; }
+.ac-avatar svg { width: 100%; height: 100%; display: block; }
+.ac-avatar.speaking { animation: acspeak 1.1s ease-in-out infinite; }
+@keyframes acspeak { 0%, 100% { box-shadow: 0 0 0 0 rgba(246,190,67,.65); } 50% { box-shadow: 0 0 0 9px rgba(246,190,67,0); } }
+.ac-captions { font-size: 1.38rem; line-height: 1.6; letter-spacing: .005em; min-height: 150px; max-height: 46vh; padding: 16px; background: rgba(0,0,0,.28); }
+.ac-captions .past { opacity: .5; } .ac-captions .now { font-weight: 700; color: #fff; background: linear-gradient(transparent 62%, rgba(246,190,67,.38) 62%); } .ac-captions .soon { opacity: .38; }
+.ac-board-title { font-size: 1.15rem; font-weight: 800; color: #f6be43; }
+.ac-countdown { margin: 4px 0 10px; font-size: 1.15rem; font-weight: 800; color: #f6be43; font-variant-numeric: tabular-nums; }
+.ac-attn { animation: acattn 1.6s ease-in-out infinite; box-shadow: 0 0 0 0 rgba(246,190,67,.7); }
+@keyframes acattn { 0%, 100% { transform: scale(1) rotate(0); box-shadow: 0 0 0 0 rgba(246,190,67,.7); } 15% { transform: scale(1.06) rotate(-2deg); } 30% { transform: scale(1.06) rotate(2deg); } 45% { transform: scale(1.03) rotate(0); box-shadow: 0 0 0 12px rgba(246,190,67,0); } }
+@media (prefers-reduced-motion: reduce) { .ac-attn, .ac-avatar.speaking { animation: none; } .ac-attn { outline: 3px solid #f6be43; } }
+.ac-stage.ac-fs { position: fixed; inset: 0; z-index: 80; margin: 0; border-radius: 0; display: flex; flex-direction: column; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, #06245f, #0640a0); overflow: hidden; }
+.ac-stage.ac-fs .ac-board { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.ac-stage.ac-fs .ac-captions { flex: 1; max-height: none; font-size: 1.7rem; line-height: 1.65; }
+.ac-stage.ac-fs .ac-tray { flex: none; }
+body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .top { visibility: hidden; }

@@ -443,13 +443,16 @@ const TEACHERS = {
   'Health & Wellness': 'Nadège', 'Teaching & Mentoring': 'Armand', 'Other': 'Florent',
 };
 for (const c of COURSES) c.teacher = TEACHERS[c.domain] || 'Florent';
+// Gender of each virtual teacher (picks the small avatar and matches the voice below): 'f' or 'm'.
+const FEMALE_TEACHERS = new Set(['Afi', 'Sènami', 'Rosine', 'Nadège']);
+for (const c of COURSES) c.teacherGender = FEMALE_TEACHERS.has(c.teacher) ? 'f' : 'm';
 // A steady voice per teacher (names of Gemini prebuilt voices): the learner always hears the same "person" for a given teacher.
 const VOICES = { Afi: 'Kore', Joseph: 'Charon', Jean: 'Orus', Koffi: 'Fenrir', 'Sènami': 'Aoede', Donatien: 'Puck', Gildas: 'Orus', Rosine: 'Leda', 'Nadège': 'Zephyr', Armand: 'Charon', Florent: 'Orus' };
 const voiceFor = (teacherName) => VOICES[teacherName] || 'Kore';
 
 // Public shape (no tutor-only fields).
 function publicCourse(c, withUnits) {
-  const base = { id: c.id, domain: c.domain, level: c.level, title: c.title, summary: c.summary, unit_count: c.units.length, speech: c.speech || null, teacher: c.teacher };
+  const base = { id: c.id, domain: c.domain, level: c.level, title: c.title, summary: c.summary, unit_count: c.units.length, speech: c.speech || null, teacher: c.teacher, teacher_gender: c.teacherGender };
   if (withUnits) base.units = c.units.map((u) => ({ index: u.index, title: u.title }));
   return base;
 }

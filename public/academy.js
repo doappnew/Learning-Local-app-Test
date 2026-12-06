@@ -42,7 +42,7 @@
       sched3_t: 'My 3 lesson periods', sched3_d: 'One lesson per day. Choose a time in the morning, one in the afternoon and one in the evening, and make yourself available in ONE of them: each period stays open for 2 hours. Once you have had your lesson in one period, the other two are cancelled. If you miss all three, the day is lost. You get a reminder 10 minutes before each period.', per_morning: 'Morning', per_afternoon: 'Afternoon', per_evening: 'Evening', att_hit: 'Today\'s lesson is done', att_cancel: 'The other periods of today are cancelled.', att_next: 'Next period', att_lost: 'Day lost: none of your three periods was respected today.', att_lost_days: 'Days lost',
       chapter_now: 'Chapter being taught', lesson_said_t: 'What your teacher taught', lesson_said_none: 'Nothing yet for this unit. Start the lesson and everything the teacher says will be kept here.', pdf_dl: 'Download this lesson as PDF', pdf_making: 'Preparing the PDF…', pdf_open: 'Open the PDF', pdf_ready: 'PDF ready.', pdf_failed: 'The PDF could not be prepared. Try again.',
       stage_empty: 'The board is ready. Press the button and your teacher starts the lesson.',
-      stage_title: 'Classroom', stage_start: 'Start the course', stage_listen: 'Listen to the lesson', stage_pause: 'Pause', stage_resume: 'Resume', stage_replay: 'Replay', stage_text: 'All text', stage_prep: 'The teacher is preparing the lesson…', stage_loading: 'Preparing the voice…', stage_wait: 'The voice is busy, trying again in a few seconds…', stage_live: 'Speaking…', stage_paused: 'Paused — press Resume', stage_done: 'Lesson finished. Ask a question or continue.', stage_hist: 'Written conversation',
+      stage_title: 'Classroom', stage_cd: 'The teacher is preparing the lesson. Ready in about', stage_cd_late: 'Almost ready, one more moment…', stage_fs: 'Full screen', stage_fs_close: 'Close', stage_audio_cd: 'Preparing the voice, about', stage_start: 'Start the course', stage_listen: 'Listen to the lesson', stage_pause: 'Pause', stage_resume: 'Resume', stage_replay: 'Replay', stage_text: 'All text', stage_prep: 'The teacher is preparing the lesson…', stage_loading: 'Preparing the voice…', stage_wait: 'The voice is busy, trying again in a few seconds…', stage_live: 'Speaking…', stage_paused: 'Paused — press Resume', stage_done: 'Lesson finished. Ask a question or continue.', stage_hist: 'Written conversation',
       tab_lesson: 'Lesson', tab_teacher: 'Teacher', tab_practice: 'Practice',
       q_explain: 'Explain again', q_example: 'Another example', q_exercise: 'Give me an exercise', q_correct: 'Correct my answer', q_weak: 'Where do I struggle?',
       m_explain: 'Please explain this again in a simpler way.', m_example: 'Please give me another example.', m_exercise: 'Please give me one exercise adapted to my level.',
@@ -104,7 +104,7 @@
       sched3_t: 'Mes 3 périodes de cours', sched3_d: 'Une seule leçon par jour. Choisissez une heure le matin, une l\'après-midi et une le soir, puis rendez-vous disponible dans UNE d\'elles : chaque période reste ouverte 2 heures. Dès que vous suivez votre leçon dans une période, les deux autres sont annulées. Si vous manquez les trois, la journée est perdue. Vous recevez un rappel 10 minutes avant chaque période.', per_morning: 'Matin', per_afternoon: 'Après-midi', per_evening: 'Soir', att_hit: 'La leçon du jour est faite', att_cancel: 'Les autres périodes d\'aujourd\'hui sont annulées.', att_next: 'Prochaine période', att_lost: 'Journée perdue : aucune de vos trois périodes n\'a été respectée aujourd\'hui.', att_lost_days: 'Jours perdus',
       chapter_now: 'Chapitre en cours', lesson_said_t: 'Ce que l\'enseignant a enseigné', lesson_said_none: 'Rien pour le moment dans cette unité. Démarrez la leçon : tout ce que dit l\'enseignant sera conservé ici.', pdf_dl: 'Télécharger cette leçon en PDF', pdf_making: 'Préparation du PDF…', pdf_open: 'Ouvrir le PDF', pdf_ready: 'PDF prêt.', pdf_failed: 'Le PDF n\'a pas pu être préparé. Réessayez.',
       stage_empty: 'Le tableau est prêt. Appuyez sur le bouton et l\'enseignant commence la leçon.',
-      stage_title: 'Salle de classe', stage_start: 'Démarrer le cours', stage_listen: 'Écouter la leçon', stage_pause: 'Pause', stage_resume: 'Reprendre', stage_replay: 'Réécouter', stage_text: 'Tout le texte', stage_prep: 'L\'enseignant prépare la leçon…', stage_loading: 'Préparation de la voix…', stage_wait: 'La voix est très sollicitée, nouvel essai dans quelques secondes…', stage_live: 'Parle…', stage_paused: 'En pause — appuyez sur Reprendre', stage_done: 'Leçon terminée. Posez une question ou continuez.', stage_hist: 'Conversation écrite',
+      stage_title: 'Salle de classe', stage_cd: 'Le tuteur prépare la leçon. Prête dans environ', stage_cd_late: 'Presque prêt, encore un instant…', stage_fs: 'Plein écran', stage_fs_close: 'Fermer', stage_audio_cd: 'Préparation de la voix, environ', stage_start: 'Démarrer le cours', stage_listen: 'Écouter la leçon', stage_pause: 'Pause', stage_resume: 'Reprendre', stage_replay: 'Réécouter', stage_text: 'Tout le texte', stage_prep: 'L\'enseignant prépare la leçon…', stage_loading: 'Préparation de la voix…', stage_wait: 'La voix est très sollicitée, nouvel essai dans quelques secondes…', stage_live: 'Parle…', stage_paused: 'En pause — appuyez sur Reprendre', stage_done: 'Leçon terminée. Posez une question ou continuez.', stage_hist: 'Conversation écrite',
       tab_lesson: 'Leçon', tab_teacher: 'Professeur', tab_practice: 'S\'exercer',
       q_explain: 'Réexpliquer', q_example: 'Un autre exemple', q_exercise: 'Donne-moi un exercice', q_correct: 'Corrige ma réponse', q_weak: 'Où ai-je du mal ?',
       m_explain: 'Peux-tu m\'expliquer cela à nouveau, plus simplement ?', m_example: 'Peux-tu me donner un autre exemple ?', m_exercise: 'Peux-tu me donner un exercice adapté à mon niveau ?',
@@ -671,18 +671,20 @@
   function captionsHtml() {
     if (!L) return '';
     if (L.showAll) return L.units.map((u, i) => `<span class="${i === L.i && L.status === 'playing' ? 'now' : ''}">${esc(u.text)}</span>`).join(' ');
-    const shown = L.units.slice(Math.max(0, L.i - 1), L.i + 1);
-    return shown.map((u, k) => {
-      const idx = Math.max(0, L.i - 1) + k;
+    // The sentence being spoken is shown whole, the moment its voice starts, so the text is never behind or ahead of the audio.
+    const from = Math.max(0, L.i - 1);
+    return L.units.slice(from, L.i + 2).map((u, k) => {
+      const idx = from + k;
       if (idx < L.i) return `<span class="past">${esc(u.text)}</span>`;
-      const words = u.text.split(' '); const n = L.status === 'done' ? words.length : Math.max(1, Math.round(words.length * Math.min(1, L.frac || 0)));
-      return `<span class="now">${esc(words.slice(0, n).join(' '))}</span>${n < words.length ? `<span class="soon"> ${esc(words.slice(n).join(' '))}</span>` : ''}`;
+      if (idx === L.i) return `<span class="now">${esc(u.text)}</span>`;
+      return `<span class="soon">${esc(u.text)}</span>`;
     }).join(' ');
   }
   function updateStage() {
     const { cap, st } = stageEls();
     if (cap && L) cap.innerHTML = captionsHtml();
     if (st) st.textContent = !L ? '' : tr(L.status === 'waiting' ? 'stage_wait' : L.status === 'loading' ? 'stage_loading' : L.status === 'playing' ? 'stage_live' : L.status === 'paused' ? 'stage_paused' : 'stage_done');
+    const av = document.getElementById('ac-avatar'); if (av) av.classList.toggle('speaking', !!(L && L.status === 'playing'));
     const t = document.getElementById('ac-lec-toggle');
     if (t && L) t.textContent = L.status === 'playing' || L.status === 'loading' ? `⏸ ${tr('stage_pause')}` : L.status === 'done' ? `↺ ${tr('stage_replay')}` : `▶ ${tr('stage_resume')}`;
   }
@@ -791,13 +793,46 @@
   }
   function stopAudioKeep() { const keep = L; stopAudio(); L = keep; }
   function cycleRate() { if (!L) { return; } const n = RATES[(RATES.indexOf(L.rate) + 1) % RATES.length]; L.rate = n; if (L.audio) L.audio.playbackRate = n; const b = document.getElementById('ac-lec-rate'); if (b) b.textContent = `⏱ ×${n}`; }
+  // Small avatars (own artwork, plain SVG: no download, instant). Chosen from the teacher's gender, shown before the name.
+  const AV_HEAD = '<defs><radialGradient id="avbg" cx=".5" cy=".28" r=".95"><stop offset="0" stop-color="#2f7be0"/><stop offset="1" stop-color="#06245f"/></radialGradient></defs><circle cx="32" cy="32" r="32" fill="url(#avbg)"/>';
+  const AVATARS = {
+    m: `<svg viewBox="0 0 64 64" aria-hidden="true">${AV_HEAD}<path d="M7 64c1-14 11-20 25-20s24 6 25 20z" fill="#0b2f77"/><path d="M32 44l-7.5 8L32 64l7.5-12z" fill="#fff"/><path d="M32 50l-2.4 3L32 63l2.4-10z" fill="#f6be43"/><rect x="28" y="36" width="8" height="9" rx="3" fill="#8f5c3a"/><ellipse cx="32" cy="26" rx="10" ry="12" fill="#a06a45"/><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-4-7-6-11-6s-8 2-11 6z" fill="#17171c"/><circle cx="28" cy="27" r="1.3" fill="#17171c"/><circle cx="36" cy="27" r="1.3" fill="#17171c"/><path d="M28.5 33c2 1.6 5 1.6 7 0" stroke="#5b341f" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`,
+    f: `<svg viewBox="0 0 64 64" aria-hidden="true">${AV_HEAD}<ellipse cx="32" cy="29" rx="15" ry="19" fill="#17171c"/><path d="M7 64c1-14 11-19 25-19s24 5 25 19z" fill="#f6be43"/><path d="M24 46c3 4 13 4 16 0" stroke="#fff" stroke-width="2" fill="none"/><rect x="28" y="37" width="8" height="9" rx="3" fill="#8f5c3a"/><ellipse cx="32" cy="27" rx="10" ry="12" fill="#a06a45"/><path d="M20 26c0-10 5-15 12-15s12 5 12 15c-4-4-8-6-12-6s-8 2-12 6z" fill="#17171c"/><circle cx="28" cy="28" r="1.3" fill="#17171c"/><circle cx="36" cy="28" r="1.3" fill="#17171c"/><path d="M28.5 34c2 1.6 5 1.6 7 0" stroke="#5b341f" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="21.5" cy="33" r="2" fill="#f6be43"/><circle cx="42.5" cy="33" r="2" fill="#f6be43"/></svg>`,
+  };
+  const avatarFor = (course) => AVATARS[course && course.teacher_gender === 'f' ? 'f' : 'm'];
+  // Countdown while the teacher or the voice is being prepared: the estimate comes from the last times it really took.
+  const prepTimes = { reply: [], voice: [] };
+  const typical = (kind, dflt) => { const a = prepTimes[kind]; return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : dflt; };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  function countdownText(kind, since) {
+    const est = clamp(typical(kind, kind === 'reply' ? 12000 : 6000), 4000, 5 * 60000);
+    const left = est - (Date.now() - since);
+    return left > 0 ? `${tr(kind === 'reply' ? 'stage_cd' : 'stage_audio_cd')} ${mmss(left)}` : tr('stage_cd_late');
+  }
+  let cdTimer = null; let cdWas = { busy: false, since: 0, loading: false, lsince: 0 };
+  function tickCountdown() {
+    const s = studying;
+    if (!s || !s.fs) document.body.classList.remove('ac-fs-open');
+    const busy = !!(s && s.busy); const loading = !!(L && L.status === 'loading');
+    if (busy && !cdWas.busy) cdWas.since = Date.now();
+    if (!busy && cdWas.busy) { prepTimes.reply.push(clamp(Date.now() - cdWas.since, 1500, 5 * 60000)); prepTimes.reply = prepTimes.reply.slice(-5); }
+    if (loading && !cdWas.loading) cdWas.lsince = Date.now();
+    if (!loading && cdWas.loading && L && L.status !== 'waiting') { prepTimes.voice.push(clamp(Date.now() - cdWas.lsince, 800, 5 * 60000)); prepTimes.voice = prepTimes.voice.slice(-5); }
+    cdWas.busy = busy; cdWas.loading = loading;
+    const el = document.getElementById('ac-countdown'); if (el && busy) el.textContent = countdownText('reply', cdWas.since);
+    const st = document.getElementById('ac-stage-status'); if (st && loading && !busy) st.textContent = countdownText('voice', cdWas.lsince);
+  }
+  function ensureCountdown() { if (!cdTimer) cdTimer = setInterval(tickCountdown, 500); }
+
   function stageHtml(s, locked) {
     const msgs = s.messages.filter((m) => m.role === 'assistant' && m.id !== 'tmp');
     const last = msgs[msgs.length - 1];
     const who = `${esc(s.course.teacher || '')} · ${esc(tr('virtual_teacher'))}`;
     const title = lg(s.course.units[s.unit].title);
     let face; let ctl = '';
-    if (s.busy) face = `<p class="ac-stage-msg"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('stage_prep'))}</p>`;
+    ensureCountdown();
+    if (s.busy) face = `<p class="ac-stage-msg"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('stage_prep'))}</p><p class="ac-countdown" id="ac-countdown" aria-live="polite">${esc(countdownText('reply', cdWas.busy ? cdWas.since : Date.now()))}</p>`;
     else if (!last) { face = `<p class="ac-stage-msg">${esc(tr('stage_empty'))}</p>`; ctl = `<button class="btn" data-action="ac-begin"${locked ? ' disabled' : ''}>▶ ${esc(tr('stage_start'))}</button>`; }
     else if (L && L.mid === last.id && L.sid === s.id) {
       face = `<div class="ac-captions" id="ac-captions">${captionsHtml()}</div>`;
@@ -806,10 +841,11 @@
         <button class="chip${L.showAll ? ' on' : ''}" data-action="ac-lec-showall">📄 ${esc(tr('stage_text'))}</button>`;
     } else {
       face = `<div class="ac-captions" id="ac-captions"><span class="past">${esc(sentencesOf(plainText(stripCode(last.content)), 380).slice(0, 2).join(' '))}</span></div>`;
-      ctl = `<button class="btn" data-action="ac-lec-play">▶ ${esc(tr('stage_listen'))}</button><button class="chip" data-action="ac-begin"${locked || s.busy ? ' disabled' : ''}>⏭ ${esc(tr('today_lesson'))}</button>`;
+      ctl = `<button class="btn ac-attn" data-action="ac-lec-play">▶ ${esc(tr('stage_listen'))}</button><button class="chip" data-action="ac-begin"${locked || s.busy ? ' disabled' : ''}>⏭ ${esc(tr('today_lesson'))}</button>`;
     }
-    return `<section class="ac-stage" aria-label="${esc(tr('stage_title'))}"><div class="ac-board">
-      <div class="ac-stage-top"><span class="ac-avatar" aria-hidden="true">🎓</span><div><b>${who}</b><small id="ac-stage-status"></small></div></div>
+    ctl += `<button class="chip" data-action="ac-fs">${s.fs ? '✕ ' + esc(tr('stage_fs_close')) : '⛶ ' + esc(tr('stage_fs'))}</button>`;
+    return `<section class="ac-stage${s.fs ? ' ac-fs' : ''}" aria-label="${esc(tr('stage_title'))}"><div class="ac-board">
+      <div class="ac-stage-top"><span class="ac-avatar" id="ac-avatar" aria-hidden="true">${avatarFor(s.course)}</span><div><b>${who}</b><small id="ac-stage-status"></small></div></div>
       <div class="ac-board-title">${esc(title)}</div>${face}</div>
       <div class="ac-tray"><span class="ac-chalk" aria-hidden="true"></span>${ctl}</div></section>`;
   }
@@ -942,6 +978,7 @@
     a['ac-jump'] = (el) => { const t = [...document.querySelectorAll('.field-sec')].find((x) => x.dataset.domain === el.dataset.domain); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     a['ac-pdf'] = () => downloadPdf();
     a['ac-lec-toggle'] = () => toggleLecture();
+    a['ac-fs'] = () => { if (studying) { studying.fs = !studying.fs; document.body.classList.toggle('ac-fs-open', !!studying.fs); renderStudy(); updateStage(); } };
     a['ac-lec-play'] = () => { const m = studying && lastTeacherMsg(studying); if (m) { startLecture(m.id); renderStudy(); updateStage(); } };
     a['ac-lec-replay'] = () => { if (L) startLecture(L.mid, L.mode); };
     a['ac-lec-rate'] = () => cycleRate();
