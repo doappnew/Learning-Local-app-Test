@@ -121,12 +121,21 @@ async function main() {
       assert.equal(r.status, 409); assert.equal(r.data.error, 'user_not_found'); assert.equal(N.sent.length, 0);
       assert.equal((await N.call('GET', '/api/test/receive', { token: N.toks.u2 })).data.state, 'available');
     });
-    await t('Pi refuses the nested body: one retry with the flat body', async () => {
-      N.state.createErr = null; N.state.failFirstNested = true; const before = N.state.creates.length;
+    await t('missing_scope from Pi: its own code, no flat retry, place freed, nothing sent', async () => {
+      N.state.createErr = { status: 401, code: 'missing_scope' }; const before = N.state.creates.length; const sentBefore = N.sent.length;
       const r = await N.call('POST', '/api/test/receive', { token: N.toks.u3 });
-      assert.equal(r.status, 200, JSON.stringify(r.data));
-      assert.equal(N.state.creates.length - before, 2); assert.ok(N.state.creates[before].payment); assert.equal(N.state.creates[before + 1].payment, undefined); assert.equal(N.state.creates[before + 1].uid, 'uid-u3');
-      N.state.failFirstNested = false;
+      assert.equal(r.status, 409); assert.equal(r.data.error, 'missing_scope');
+      assert.equal(N.state.creates.length - before, 1, 'one attempt only'); assert.ok(N.state.creates[before].payment); assert.equal(N.sent.length, sentBefore);
+      assert.equal((await N.sql("select status, last_error from test_receive where user_id = (select id from users where username = 'User3')"))[0].status, 'failed');
+      assert.equal((await N.call('GET', '/api/test/receive', { token: N.toks.u3 })).data.state, 'available');
+    });
+    await t('another Pi error: pi_unavailable, one attempt, and the user can retry at once', async () => {
+      N.state.createErr = { status: 400, code: 'bad_request' }; const before = N.state.creates.length;
+      const r = await N.call('POST', '/api/test/receive', { token: N.toks.u3 });
+      assert.equal(r.status, 502); assert.equal(r.data.error, 'pi_unavailable'); assert.equal(N.state.creates.length - before, 1);
+      N.state.createErr = null;
+      const ok = await N.call('POST', '/api/test/receive', { token: N.toks.u3 });
+      assert.equal(ok.status, 200, JSON.stringify(ok.data));
     });
     await t('sent but complete fails: stays submitted, then the recovery finishes it without a second payment or send', async () => {
       N.state.completeFail = 2; const creates = N.state.creates.length; const sentBefore = N.sent.length;

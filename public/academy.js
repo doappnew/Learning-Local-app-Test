@@ -994,5 +994,5 @@
     return `<a class="card ac-promo" href="#/academy"><div class="ic">🎓</div><div><h3>${esc(tr('home_card_t'))}</h3><p class="muted">${esc(tr('home_card_d'))}</p></div><span class="btn small alt">${esc(tr('explore'))}</span></a>`;
   }
 
-  window.LLAcademy = { _pay: { buyPlan, ensurePayAuth }, init, routes, homeCard, moduleCard, resetCache: () => { cache = { catalog: null }; }, setCatalog: (cat) => { cache.catalog = cat; }, tr: (k) => (C ? tr(k) : k) };
+  window.LLAcademy = { _pay: { buyPlan, ensurePayAuth, resetPayAuth: () => { payAuthed = false; } }, init, routes, homeCard, moduleCard, resetCache: () => { cache = { catalog: null }; }, setCatalog: (cat) => { cache.catalog = cat; }, tr: (k) => (C ? tr(k) : k) };
 })();

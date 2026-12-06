@@ -62,16 +62,14 @@ function mountTestReceive({ app, q, db, requireAuth, writeLimiter, ah, HttpError
 
   // ---- Pi helpers
   const piFail = (e) => { const code = e && (e.code || e.status); return code; };
+  // One attempt only, with the documented body { payment: {...} }. The first error is kept as it is.
   async function createPiPayment(user, rowId) {
     const memo = 'Test de reception Testnet';
     const meta = { kind: 'test-receive', rid: rowId };
     try { const p = await pi.createA2U({ payment: { amount: AMOUNT, memo, metadata: meta, uid: user.pi_uid } }); log('create', 'ok', '-'); return p; }
     catch (e) {
-      log('create', 'error', piFail(e));
-      if (e && e.code === 'user_not_found') throw e;
-      if (e && e.status && e.status >= 500) throw e;
-      try { const p = await pi.createA2U({ amount: AMOUNT, memo, metadata: meta, uid: user.pi_uid }); log('create-flat', 'ok', '-'); return p; }
-      catch (e2) { log('create-flat', 'error', piFail(e2)); throw e2; }
+      log('create', 'error', String(piFail(e)) + (e && e.piMessage ? ' ' + e.piMessage : ''));
+      throw e;
     }
   }
   async function finishAtPi(identifier, txid) {
@@ -93,7 +91,12 @@ function mountTestReceive({ app, q, db, requireAuth, writeLimiter, ah, HttpError
     if (!identifier) {
       let p;
       try { p = await createPiPayment(user, row.id); }
-      catch (e) { await fail(row.id, e && e.code === 'user_not_found' ? 'user_not_found' : 'pi_unavailable'); throw new HttpError(e && e.code === 'user_not_found' ? 409 : 502, e && e.code === 'user_not_found' ? 'user_not_found' : 'pi_unavailable'); }
+      catch (e) {
+        // one distinct answer per Pi error code; the place is released (row failed) so the user can try again at once
+        const known = e && (e.code === 'user_not_found' || e.code === 'missing_scope') ? e.code : null;
+        await fail(row.id, known || 'pi_unavailable');
+        throw new HttpError(known ? 409 : 502, known || 'pi_unavailable');
+      }
       identifier = p && p.identifier;
       if (!identifier) { await fail(row.id, 'pi_unavailable'); throw new HttpError(502, 'pi_unavailable'); }
       if (p.network !== PASSPHRASE) { // never send when Pi does not say Testnet

@@ -24,6 +24,8 @@ function createPiClient({ apiKey }) {
       const err = new Error('pi_api_error');
       err.status = res.status;
       err.code = data && data.error;
+      // Pi's own message, short and scrubbed (no token, key or long id), to tell causes apart in the logs.
+      err.piMessage = String((data && (data.error_message || data.message)) || '').replace(/[A-Za-z0-9_\-]{24,}/g, '[id]').replace(/\s+/g, ' ').slice(0, 120);
       throw err;
     }
     return data;
