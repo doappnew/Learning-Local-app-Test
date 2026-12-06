@@ -268,7 +268,7 @@
       hero_title: 'Learn anything, step by step, with your own AI teacher.',
       hero_text: 'Pick a course, pay once in Pi, and learn every day at the time you choose.',
       see_courses: 'Browse courses', see_plans: 'See the plans',
-      stat_courses: 'courses', stat_modules: 'modules', stat_payment: 'payment per course',
+      stat_courses: 'courses', stat_modules: 'modules', stat_payment: 'payment per course', stat_plans: 'plans', pop_title: 'Popular courses', pop_all: 'See all', pop_go: 'Start', ban_a: 'Learn today,', ban_b: 'succeed tomorrow!',
       plans_title: 'Choose your plan', plans_sub: 'One payment, made in full before you start. The same course is spread over the period you choose: the shorter, the denser.',
       w2: '2 weeks', m1: '1 month', m3: '3 months', popular: 'Popular',
       plan_intensive: 'Intensive', plan_steady: 'Steady', plan_relaxed: 'Relaxed',
@@ -291,7 +291,7 @@
       hero_title: 'Apprenez tout, pas à pas, avec votre enseignant IA.',
       hero_text: 'Choisissez un cours, payez une fois en Pi et apprenez chaque jour à l\'heure que vous choisissez.',
       see_courses: 'Voir les cours', see_plans: 'Voir les formules',
-      stat_courses: 'cours', stat_modules: 'modules', stat_payment: 'paiement par cours',
+      stat_courses: 'cours', stat_modules: 'modules', stat_payment: 'paiement par cours', stat_plans: 'formules', pop_title: 'Nos cours populaires', pop_all: 'Voir tout', pop_go: 'Commencer', ban_a: 'Apprenez aujourd\'hui,', ban_b: 'réussissez demain !',
       plans_title: 'Choisissez votre formule', plans_sub: 'Un seul paiement, réglé en totalité avant de commencer. Le même cours est étalé sur la durée choisie : plus c\'est court, plus c\'est dense.',
       w2: '2 semaines', m1: '1 mois', m3: '3 mois', popular: 'Populaire',
       plan_intensive: 'Intensif', plan_steady: 'Régulier', plan_relaxed: 'Tranquille',
@@ -346,11 +346,19 @@
   }
 
   // ---------------------------------------------------------------- pages
+  const POP = [['digital-literacy', '/img/pop-digital.jpg'], ['english-a1', '/img/pop-english.jpg'], ['office-skills', '/img/pop-office.jpg']];
+  function popularSection(domains, tt) {
+    const all = domains.reduce((a, d) => a.concat(d.courses), []);
+    const cards = POP.map(([id, img]) => { const c = all.find((x) => x.id === id); return c ? `<a class="pop-card" href="#/academy/course/${esc(c.id)}"><img src="${img}" alt="" loading="lazy" width="206" height="118"><b>${esc(c.title[state.lang] || c.title.en)}</b><span class="pop-go">${esc(tt('pop_go'))} &#9656;</span></a>` : ''; }).join('');
+    if (!cards) return '';
+    return `<section class="pop"><div class="pop-head"><h2>${esc(tt('pop_title'))}</h2><a href="#/academy">${esc(tt('pop_all'))} &#8250;</a></div><div class="pop-grid">${cards}</div></section>`;
+  }
   async function pageHome() {
     const my = state.rid;
     loading();
-    let cat = null;
-    try { cat = await api('/academy/catalog'); } catch { /* the page still shows without prices */ }
+    let cat = window.__llCat || null;   // the catalogue rarely changes: show at once, refresh quietly
+    if (!cat) { try { cat = await api('/academy/catalog'); window.__llCat = cat; } catch { /* the page still shows without prices */ } }
+    else api('/academy/catalog').then((c) => { window.__llCat = c; }).catch(() => {});
     if (my !== state.rid) return;
     if (cat && window.LLAcademy && window.LLAcademy.setCatalog) window.LLAcademy.setCatalog(cat);
     const tt = (k) => (HOME[state.lang] && HOME[state.lang][k]) || HOME.en[k];
@@ -372,7 +380,9 @@
         <div><b>${esc(total || 39)}</b><span>${esc(tt('stat_courses'))}</span></div>
         <div><b>${esc(domains.length || 11)}</b><span>${esc(tt('stat_modules'))}</span></div>
         <div><b>1</b><span>${esc(tt('stat_payment'))}</span></div>
+        <div><b>${esc(plans.length || 3)}</b><span>${esc(tt('stat_plans'))}</span></div>
       </section>
+      ${popularSection(domains, tt)}
       <section id="plans" class="home-sec">
         <h2>${esc(tt('plans_title'))}</h2><p class="muted">${esc(tt('plans_sub'))}</p>
         <div class="home-plans">${plans.map((p, i) => `<article class="plan-card plan-${esc(p.id)}">
@@ -387,6 +397,7 @@
         <h2>${esc(tt('how_title'))}</h2>
         <div class="home-steps">${[1, 2, 3, 4].map((n) => `<div class="hstep"><div class="n">${n}</div><div><b>${esc(tt('how' + n + '_t'))}</b><p class="muted">${esc(tt('how' + n + '_d'))}</p></div></div>`).join('')}</div>
       </section>
+      <section class="ban"><img src="/img/trophy.png" alt="" width="100" height="62" loading="lazy"><p>${esc(tt('ban_a'))}<br><em>${esc(tt('ban_b'))}</em></p></section>
       <section class="home-sec">
         <h2>${esc(tt('modules_title'))}</h2><p class="muted">${esc(tt('modules_sub'))}</p>
         <div class="home-modules">${domains.map((d) => window.LLAcademy ? window.LLAcademy.moduleCard(d) : '').join('')}</div>

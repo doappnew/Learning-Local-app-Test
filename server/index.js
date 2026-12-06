@@ -50,3 +50,10 @@ app.listen(port, () => console.log(`Learning Local listening on ${port}`));
 setInterval(() => app.sweep().catch((e) => console.error('sweep failed', e.message)), 5 * 60_000).unref();
 // Lesson-time reminders for the Academy (also created lazily when a learner opens the app).
 setInterval(() => app.academyTick().catch((e) => console.error('academy tick failed', e.message)), 60_000).unref();
+
+// Keep-alive: a free Render instance sleeps after ~15 min without traffic. While it is awake it pings its own public
+// address every 10 min (KEEP_ALIVE=0 turns this off). An external pinger on /api/health is still the safest backup.
+const selfUrl = process.env.RENDER_EXTERNAL_URL || process.env.KEEP_ALIVE_URL;
+if (selfUrl && process.env.KEEP_ALIVE !== '0') {
+  setInterval(() => { fetch(selfUrl.replace(/\/$/, '') + '/api/health').catch(() => {}); }, 10 * 60_000).unref();
+}

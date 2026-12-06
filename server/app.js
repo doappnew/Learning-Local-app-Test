@@ -843,6 +843,8 @@ function createApp({ db, pi, config, claude }) {
   app.academyIdle = academy.idle;
   app.academyTick = academy.tick;
 
+  // Smaller transfers on slow phone networks (skipped silently if the package is not installed).
+  try { app.use(require('compression')()); } catch { /* optional */ }
   // ---------- Pi domain verification + static site ----------
   app.get('/validation-key.txt', (_req, res) => {
     const key = String(config.validationKey || '').replace(/\s+/g, '');
@@ -851,7 +853,7 @@ function createApp({ db, pi, config, claude }) {
   });
 
   const publicDir = path.join(__dirname, '..', 'public');
-  app.use(express.static(publicDir, { extensions: ['html'], maxAge: '5m' }));
+  app.use(express.static(publicDir, { extensions: ['html'], maxAge: '5m', setHeaders: (res, f) => { if (/\.(jpe?g|png|svg|woff2?)$/i.test(f)) res.setHeader('Cache-Control', 'public, max-age=604800'); } }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found')));
   app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 
