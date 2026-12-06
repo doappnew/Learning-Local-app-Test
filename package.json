@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "test": "node test/flow.test.js && node test/academy.test.js && node test/pay-ui.test.js && node test/testnet.test.js && node test/receive.test.js"
+    "test": "node test/flow.test.js && node test/academy.test.js && node test/pay-ui.test.js && node test/testnet.test.js && node test/receive.test.js && node test/consent.test.js"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0",

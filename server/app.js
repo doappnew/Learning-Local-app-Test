@@ -8,6 +8,7 @@ const B = require('./booking');
 const { mountAcademy } = require('./academy/routes');
 const { mountTestModule } = require('./academy/testmodule');
 const { mountTestReceive } = require('./academy/testreceive');
+const { mountConsent } = require('./academy/consent');
 const metrics = require('./academy/metrics');
 
 const CATEGORIES = [
@@ -835,6 +836,7 @@ function createApp({ db, pi, config, claude }) {
   }));
 
   // ---------- Academy (AI tutor) ----------
+  mountConsent({ app, q, requireAuth, writeLimiter, ah, HttpError });
   academy = mountAcademy({ app, q, requireAuth, writeLimiter, ah, HttpError, bad, str, num, pi, claude, isAdmin, UUID_RE, PAYMENT_ID_RE, TXID_RE, sameAmount });
   if (network === 'testnet') {
     mountTestModule({ app, q, requireAuth, writeLimiter, ah, HttpError, bad, isAdmin, metrics, version: APP_VERSION });
