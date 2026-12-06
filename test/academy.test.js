@@ -1,4 +1,5 @@
 'use strict';
+process.env.AI_BURST_PER_MIN = '1000'; // the per-minute limiter is tested on its own below
 // API tests of the Academy: catalog, Pi-paid study packs, tutor chat, quizzes, progress, safety rules.
 const assert = require('node:assert/strict');
 const { makeEnv } = require('./helpers');
@@ -332,6 +333,18 @@ async function main() {
     assert.ok(calls.some((c) => c[0] === 'cancel' && c[1] === 'acad-incomplete-2-abc'));
   });
 
+  await t('chat: one learner cannot burst past the per-minute limit; the limit answers 429 and costs nothing', async () => {
+    process.env.AI_BURST_PER_MIN = '3';
+    try {
+      const kid = await enrollOf(B, 'math-foundations', { age: 30, level: 'beginner' });
+      await call('POST', '/api/academy/admin/grant', { token: AD.token, body: { username: 'bob', courseId: 'math-foundations', planId: 'relaxed' } });
+      const codes = []; for (let i = 0; i < 5; i++) codes.push((await chat(B, kid, 'q' + i)).status);
+      const ok = codes.filter((c) => c === 200).length; const limited = codes.filter((c) => c === 429).length;
+      assert.ok(ok <= 3 && limited >= 2, 'got ' + codes.join(','));
+      const r = await chat(B, kid, 'again'); assert.equal(r.status, 429); assert.equal(r.data.error, 'rate_limited');
+    } finally { process.env.AI_BURST_PER_MIN = '1000'; }
+  });
+
   await t('AI disabled: catalog works, chat answers 503', async () => {
     env.claude.configured = false;
     assert.equal((await call('GET', '/api/academy/catalog')).data.ai_ready, false);
@@ -564,6 +577,32 @@ async function main() {
     assert.equal(tutor.createAiClient({}).client.configured, false);
     const all = tutor.createGeminiClient({ apiKeys: ['X', 'Y'], model: 'm1', fetchImpl: async () => ({ ok: false, status: 429 }) });
     await assert.rejects(all.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] }), (e) => e.status === 429);
+  });
+
+  await t('engine: key pool - round robin, refused key set aside, Retry-After, busy queue, health without keys', async () => {
+    const ask = (g) => g.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] });
+    const okRes = () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'fine' }] } }], usageMetadata: { totalTokenCount: 42 } }) });
+    // 1. healthy keys share the load in turn
+    const used = []; const g = tutor.createGeminiClient({ apiKeys: ['KA', 'KB', 'KC'], model: 'm', fetchImpl: async (_u, i) => { used.push(i.headers['x-goog-api-key']); return okRes(); } });
+    for (let i = 0; i < 6; i++) await ask(g);
+    assert.deepEqual(used, ['KA', 'KB', 'KC', 'KA', 'KB', 'KC']);
+    let h = g.health(); assert.equal(h.keys.length, 3); assert.equal(h.calls_today, 6); assert.equal(h.tokens_today, 252);
+    assert.equal(JSON.stringify(h).includes('KA'), false, 'keys never appear in the health report');
+    // 2. a refused key (403) is set aside and the next one answers; it is reported as refused
+    const used2 = []; const g2 = tutor.createGeminiClient({ apiKeys: ['BAD', 'GOOD'], model: 'm', fetchImpl: async (_u, i) => { const k = i.headers['x-goog-api-key']; used2.push(k); return k === 'BAD' ? { ok: false, status: 403, clone() { return { text: async () => 'forbidden' }; } } : okRes(); } });
+    assert.equal(await ask(g2), 'fine'); used2.length = 0; await ask(g2); assert.deepEqual(used2, ['GOOD']);
+    assert.equal(g2.health().keys[0].state, 'refused'); assert.equal(g2.health().keys[0].refused, 1);
+    // 3. a 429 with Retry-After rests the key for that long
+    const g3 = tutor.createGeminiClient({ apiKeys: ['R1', 'R2'], model: 'm', fetchImpl: async (_u, i) => (i.headers['x-goog-api-key'] === 'R1' ? { ok: false, status: 429, headers: { get: () => '90' }, clone() { return { text: async () => 'quota' }; } } : okRes()) });
+    await ask(g3); const k1 = g3.health().keys[0]; assert.equal(k1.state, 'cooling'); assert.ok(k1.wait_s >= 85 && k1.wait_s <= 90); assert.equal(k1.quota_429, 1);
+    // 4. too many simultaneous calls: the extra one waits its turn; beyond the queue delay it gets a clean "busy" error
+    process.env.AI_MAX_CONCURRENCY = '1';
+    let release; const gate = new Promise((r) => { release = r; });
+    const g4 = tutor.createGeminiClient({ apiKeys: ['Q'], model: 'm', fetchImpl: async () => { await gate; return okRes(); } });
+    const p1 = ask(g4); const p2 = ask(g4); await new Promise((r) => setTimeout(r, 20));
+    assert.equal(g4.health().inflight, 1); assert.equal(g4.health().queued, 1);
+    release(); assert.equal(await p1, 'fine'); assert.equal(await p2, 'fine');
+    delete process.env.AI_MAX_CONCURRENCY;
   });
 
   server.close();

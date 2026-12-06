@@ -93,7 +93,7 @@
   async function mountAdmin(el) {
     if (!el || !(await isTestnet())) return;
     try {
-      const [sum, tl, inc, h, rcv] = await Promise.all([C.api('/test/admin/summary'), C.api('/test/admin/testers'), C.api('/academy/admin/incidents'), ready(), C.api('/test/admin/receive')]);
+      const [sum, tl, inc, h, rcv, aih] = await Promise.all([C.api('/test/admin/summary'), C.api('/test/admin/testers'), C.api('/academy/admin/incidents'), ready(), C.api('/test/admin/receive'), C.api('/academy/admin/ai-health').catch(() => null)]);
       const row = (p) => `<tr><td>${esc(p.username)}${p.label ? `<br><span class="muted">${esc(p.label)}</span>` : ''}</td><td>${esc(when(p.first_login))}${p.not_yet ? '<br><span class="muted">pas encore connecté</span>' : ''}</td><td>${p.done}/${p.total}<br><span class="muted" style="letter-spacing:1px">${stepMark(p)}</span></td><td>${esc(p.plan || '—')}<br>${esc(p.sub_status || '—')}${p.paid_at ? `<br>${esc(when(p.paid_at))}` : ''}</td><td>${p.messages_today}</td><td>${p.feedback}</td></tr>`;
       const table = (rows) => `<div style="overflow-x:auto"><table class="tn-table" style="width:100%;font-size:.85rem"><tr><th>Pionnier</th><th>1re connexion</th><th>Étapes</th><th>Abonnement</th><th>Msg auj.</th><th>Retours</th></tr>${rows.map(row).join('')}</table></div>`;
       const quota = sum.ai_quota_429_last_hour > 5;
@@ -104,6 +104,10 @@
           ${sum.testers.length ? table(sum.testers) : '<p class="muted">Aucun testeur listé.</p>'}
           ${sum.others.length ? `<h3>Autres comptes</h3>${table(sum.others)}` : ''}
           <div class="actions"><button class="btn small alt" data-action="tn-csv">Exporter en CSV</button></div></details>
+        ${aih ? `<details class="card"><summary><strong>Santé IA — ${aih.keys.filter((k) => k.state === 'ready').length}/${aih.keys.length} clés prêtes</strong></summary>
+          <p>Modèle : <b>${esc(aih.model || '—')}</b> · Réponses aujourd'hui : <b>${aih.answers_today}</b> · Appels (jour Pacifique) : <b>${aih.calls_today}</b> · Jetons : <b>${aih.tokens_today}</b> · En cours : ${aih.inflight}/${aih.max_concurrency}${aih.queued ? ` (file : ${aih.queued})` : ''}</p>
+          <div style="overflow-x:auto"><table class="tn-table" style="width:100%;font-size:.85rem"><tr><th>Clé</th><th>État</th><th>Appels</th><th>429</th><th>Refus</th></tr>${aih.keys.map((k) => `<tr><td>${esc(k.label)}</td><td>${k.state === 'ready' ? 'prête' : k.state === 'cooling' ? 'en pause ' + k.wait_s + ' s' : 'refusée'}</td><td>${k.ok}/${k.calls}</td><td>${k.quota_429}</td><td>${k.refused}</td></tr>`).join('')}</table></div>
+          <p class="muted">Le quota Google est compté par projet, pas par clé : plusieurs clés d'un même projet ne servent pas. Aucune clé n'est affichée.</p></details>` : ''}
         <details class="card"><summary><strong>8. Testeurs (${tl.testers.length}/${tl.max})</strong></summary>
           ${tl.testers.length ? tl.testers.map((x) => `<p>${esc(x.pi_username)} ${x.label ? `<span class="muted">(${esc(x.label)})</span>` : ''} <button class="btn small danger" data-action="tn-del" data-id="${esc(x.id)}">Retirer</button></p>`).join('')
             : `<p class="muted">Liste vide. Pour ajouter 5 testeurs : demandez à chacun son nom d'utilisateur Pi exact, saisissez-le ci-dessous, puis appuyez sur Ajouter. Faites-le cinq fois.</p>`}

@@ -118,18 +118,57 @@ function createGeminiClient({ apiKey, apiKeys, model, fallbackModels = [], ttsMo
   // for 5 minutes and the same request goes to the next key. Keys are only ever sent in the header, never logged.
   const keys = [...new Set((apiKeys && apiKeys.length ? apiKeys : [apiKey]).map((k) => String(k || '').trim()).filter(Boolean))];
   apiKey = keys[0] || '';
-  const coolUntil = new Map();
+  // ---- key pool: spreads the load, sets aside refused keys, limits simultaneous calls, keeps counters (never the keys themselves)
+  const MAX_CONC = Math.max(1, parseInt(process.env.AI_MAX_CONCURRENCY, 10) || 4);
+  const QUEUE_MS = 8_000;
+  const st = new Map(keys.map((k, i) => [k, { label: 'key ' + (i + 1), until: 0, bad: false, strikes: 0, calls: 0, ok: 0, e429: 0, eAuth: 0, e5xx: 0, lastStatus: null, lastAt: 0 }]));
+  const dayKeyPT = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); // Google resets daily quotas at midnight Pacific
+  let day = dayKeyPT(); let tokens = 0; let calls = 0; let rr = 0; let inflight = 0; const waiters = [];
+  const rollDay = () => { const d = dayKeyPT(); if (d !== day) { day = d; tokens = 0; calls = 0; for (const x of st.values()) { x.calls = x.ok = x.e429 = x.eAuth = x.e5xx = 0; } } };
+  const msToPacificMidnight = () => { const now = new Date(); const pt = new Date(now.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })); return Math.max(60_000, ((24 - pt.getHours()) * 3600 - pt.getMinutes() * 60 - pt.getSeconds()) * 1000); };
+  const acquire = () => new Promise((resolve, reject) => {
+    if (inflight < MAX_CONC) { inflight++; return resolve(); }
+    const w = { resolve: () => { clearTimeout(w.t); inflight++; resolve(); } };
+    w.t = setTimeout(() => { const i = waiters.indexOf(w); if (i >= 0) waiters.splice(i, 1); const e = new Error('ai_busy'); e.status = 429; e.busy = true; reject(e); }, QUEUE_MS);
+    waiters.push(w);
+  });
+  const release = () => { inflight--; const w = waiters.shift(); if (w) w.resolve(); };
+  const noteTokens = (data) => { const t = data && data.usageMetadata && Number(data.usageMetadata.totalTokenCount); if (t > 0) tokens += t; };
   const kfetch = async (url, init) => {
-    const now = Date.now();
-    const live = keys.filter((k) => (coolUntil.get(k) || 0) <= now);
-    const order = live.length ? live : [...keys].sort((a, b) => (coolUntil.get(a) || 0) - (coolUntil.get(b) || 0)); // all cooling: try the one that recovers first
-    let res;
-    for (const k of order) {
-      res = await fetchImpl(url, { ...init, headers: { ...init.headers, 'x-goog-api-key': k } });
-      if (res.status !== 429) return res;
-      coolUntil.set(k, Date.now() + 5 * 60_000);
-    }
-    return res;
+    rollDay();
+    await acquire();
+    try {
+      const now = Date.now();
+      const live = keys.filter((k) => { const x = st.get(k); return !x.bad && x.until <= now; });
+      // round-robin over the healthy keys; when none is healthy, try the one that recovers first
+      let order;
+      if (live.length) { const start = rr++ % live.length; order = live.slice(start).concat(live.slice(0, start)); }
+      else order = [...keys].sort((a, b) => st.get(a).until - st.get(b).until);
+      let res;
+      for (const k of order) {
+        const x = st.get(k); x.calls++; calls++;
+        res = await fetchImpl(url, { ...init, headers: { ...init.headers, 'x-goog-api-key': k } });
+        x.lastStatus = res.status; x.lastAt = Date.now();
+        if (res.ok) { x.ok++; x.strikes = 0; return res; }
+        let body = ''; try { body = await res.clone().text(); } catch { /* ignore */ }
+        if (res.status === 429) {
+          x.e429++; x.strikes++;
+          const ra = Number(res.headers && res.headers.get && res.headers.get('retry-after'));
+          const perDay = /PerDay|per day|daily/i.test(body);
+          x.until = Date.now() + (perDay ? msToPacificMidnight() : ra > 0 ? ra * 1000 : Math.min(60_000 * 2 ** (x.strikes - 1), 30 * 60_000)); // 1, 2, 4 ... max 30 min
+          continue;
+        }
+        if (res.status === 401 || res.status === 403 || (res.status === 400 && /API key|API_KEY_INVALID/i.test(body))) { x.eAuth++; x.bad = true; x.until = Date.now() + 3600_000; setTimeout(() => { x.bad = false; }, 3600_000).unref(); continue; } // refused key: aside 1 h, next key
+        if (res.status >= 500) x.e5xx++;
+        return res;
+      }
+      return res;
+    } finally { release(); }
+  };
+  const health = () => {
+    rollDay(); const now = Date.now();
+    return { keys: [...st.values()].map((x) => ({ label: x.label, state: x.bad ? 'refused' : x.until > now ? 'cooling' : 'ready', wait_s: x.until > now ? Math.ceil((x.until - now) / 1000) : 0, calls: x.calls, ok: x.ok, quota_429: x.e429, refused: x.eAuth, errors_5xx: x.e5xx, last_status: x.lastStatus, last_at: x.lastAt ? new Date(x.lastAt).toISOString() : null })),
+      inflight, queued: waiters.length, max_concurrency: MAX_CONC, calls_today: calls, tokens_today: tokens, day };
   };
   const chain = [model, ...fallbackModels.filter((m) => m && m !== model)];
   let working = null; // remembers the first model that answered, so a 404 costs one extra call only once
@@ -145,7 +184,7 @@ function createGeminiClient({ apiKey, apiKeys, model, fallbackModels = [], ttsMo
       signal: AbortSignal.timeout(Math.min(timeoutMs, callMs)),
     });
     if (!res.ok) { const e = new Error('ai_unavailable'); e.status = res.status; throw e; }
-    const data = await res.json();
+    const data = await res.json(); noteTokens(data);
     const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
     const text = parts.map((p) => p.text || '').join('\n').trim();
     if (!text) { const e = new Error('ai_unavailable'); e.status = 502; throw e; }
@@ -182,6 +221,7 @@ function createGeminiClient({ apiKey, apiKeys, model, fallbackModels = [], ttsMo
   return {
     configured: keys.length > 0,
     keyCount: keys.length,
+    health,
     model,
     async speak(text, { voice = 'Kore' } = {}) {
       if (!apiKey) { const e = new Error('ai_not_configured'); e.status = 503; throw e; }

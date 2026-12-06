@@ -50,6 +50,16 @@ function mountAcademy(ctx) {
   const requireAdmin = (req, _res, next) => (isAdmin(req.user) ? next() : next(new HttpError(403, 'forbidden')));
   const needAi = (_req, _res, next) => (claude && claude.configured ? next() : next(new HttpError(503, 'ai_not_configured')));
 
+  // Protects the shared AI quota from one learner's bursts (in memory, one instance): at most `max` calls per minute per user and kind.
+  const bursts = new Map();
+  const burst = (userId, kind, max) => {
+    const k = kind + ':' + userId; const now = Date.now();
+    const arr = (bursts.get(k) || []).filter((t) => t > now - 60_000);
+    if (arr.length >= max) { bursts.set(k, arr); throw new HttpError(429, 'rate_limited'); }
+    arr.push(now); bursts.set(k, arr);
+    if (bursts.size > 5000) for (const [kk, v] of bursts) if (!v.length || v[v.length - 1] < now - 60_000) bursts.delete(kk);
+  };
+
   const DAY_MS = 86400_000;
   const nowMs = () => Date.now();
   // payment log lines carry a step name, a status and a Pi error code only (never a key, token or payment content)
@@ -396,6 +406,7 @@ function mountAcademy(ctx) {
     const unit = readUnit(course, req.body && req.body.unitIndex);
     const message = str(req.body && req.body.message, { min: 1, max: 1500, field: 'message' });
     const sub = await requireAccess(e);
+    burst(req.user.id, 'chat', parseInt(process.env.AI_BURST_PER_MIN, 10) || 8);
     await spend(e, sub, COST.chat);
     let userMsgId;
     try {
@@ -435,6 +446,7 @@ function mountAcademy(ctx) {
       if (userMsgId) await q('delete from ai_messages where id = $1', [userMsgId]).catch(() => {});
       await refund(e, COST.chat);
       if (err instanceof HttpError) throw err;
+      if (err && err.busy) throw new HttpError(429, 'ai_busy');
       metrics.noteAiError(err); console.error('academy chat failed', err && err.status, err && err.name, err && err.message ? String(err.message).slice(0, 120) : '');
       throw new HttpError(502, 'ai_unavailable');
     }
@@ -611,6 +623,13 @@ function mountAcademy(ctx) {
   }
 
   // ---------------------------------------------------------------- Admin: payment incidents
+  // Owner: state of the AI key pool (counters only, never the keys) and the AI use of the day.
+  app.get(`${P}/admin/ai-health`, requireAuth, requireAdmin, ah(async (_req, res) => {
+    const h = claude && claude.health ? claude.health() : { keys: [] };
+    const used = (await q("select count(*)::int as n from ai_messages where role = 'assistant' and created_at >= date_trunc('day', now())")).rows[0].n;
+    res.json({ configured: !!(claude && claude.configured), model: claude && claude.model, ...h, answers_today: used, quota_429_last_hour: metrics.quota429LastHour() });
+  }));
+
   app.get(`${P}/admin/incidents`, requireAuth, requireAdmin, ah(async (_req, res) => {
     const r = await q(`select i.id, i.kind, i.status, i.note, i.created_at, i.pi_payment_id, i.txid, u.username, s.plan_id, s.price_pi
       from ai_payment_incidents i join users u on u.id = i.user_id left join ai_subscriptions s on s.id = i.subscription_id order by (i.status = 'open') desc, i.created_at desc limit 100`);
