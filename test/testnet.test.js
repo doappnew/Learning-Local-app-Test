@@ -223,6 +223,18 @@ async function main() {
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'TESTEURS.md')));
     assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'TESTEURS.md'), 'utf8'), /Test-Pi/);
   });
+  await t('welcome page: loaded before the app, bilingual guide, no violet, skipped for automated browsers', async () => {
+    const fs = require('node:fs'); const path = require('node:path');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    assert.ok(html.indexOf('/welcome.js') > 0 && html.indexOf('/welcome.js') < html.indexOf('/app.js'));
+    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'welcome.js'), 'utf8');
+    assert.match(js, /navigator\.webdriver/); assert.match(js, /sessionStorage/);
+    const enPart = js.split('    en: {')[1].split('    fr: {')[0]; const frPart = js.split('    fr: {')[1];
+    const count = (lang) => ((lang === 'en' ? enPart : frPart).match(/\['/g) || []).length;
+    assert.equal(count('en'), count('fr')); assert.ok(count('en') >= 5);
+    assert.equal(/FCFA|#[0-9a-f]*(7c3aed|8b5cf6|6d28d9)/i.test(js), false);
+  });
+
   T.server.close();
 
   // ---------------- Mainnet: the module must not exist
