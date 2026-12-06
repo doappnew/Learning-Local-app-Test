@@ -6,8 +6,8 @@
 // The acceptance is kept on the phone (ll_legal) and sent to the server once the person is signed in (POST /api/consent).
 // Skipped for automated browsers (navigator.webdriver) unless the address has ?splash=1.
 (() => {
-  const VERSION = '2026-12-07'; // change this date when the legal texts change: everybody is asked again
-  const SPLASH_MS = 10000;
+  const VERSION = '2026-12-08'; // change this date when the legal texts change: everybody is asked again
+  const SPLASH_MS = 7500;
   const KEY = 'll_legal';
   const rd = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const wr = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
