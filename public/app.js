@@ -433,6 +433,7 @@
     [/^#\/?$/, () => pageHome(), 'home'],
     [/^#\/me$/, () => pageMe(), 'me'],
     [/^#\/about$/, () => pageAbout(), 'me'],
+    [/^#\/guide$/, () => (window.LLGuide ? window.LLGuide.page() : failed()), 'me'],
     [/^#\/admin$/, () => pageAdmin(), 'me'],
   ];
   function route() {
@@ -474,6 +475,7 @@
     routes.push(...window.LLAcademy.routes());
   }
   if (window.LLAdmin) window.LLAdmin.init({ api, view, loading, failed, toast, state, actions });
+  if (window.LLGuide) window.LLGuide.init({ view, state });
   if (window.LLTest) window.LLTest.init({ api, toast, state, actions, openModal });
 
   document.addEventListener('click', (ev) => {

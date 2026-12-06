@@ -223,16 +223,20 @@ async function main() {
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'TESTEURS.md')));
     assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'TESTEURS.md'), 'utf8'), /Test-Pi/);
   });
-  await t('welcome page: loaded before the app, bilingual guide, no violet, skipped for automated browsers', async () => {
+  await t('welcome page: the artwork, bilingual texts, one Guide button; guide page bilingual; no violet; skipped for automated browsers', async () => {
     const fs = require('node:fs'); const path = require('node:path');
-    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-    assert.ok(html.indexOf('/welcome.js') > 0 && html.indexOf('/welcome.js') < html.indexOf('/app.js'));
-    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'welcome.js'), 'utf8');
-    assert.match(js, /navigator\.webdriver/); assert.match(js, /sessionStorage/);
-    const enPart = js.split('    en: {')[1].split('    fr: {')[0]; const frPart = js.split('    fr: {')[1];
-    const count = (lang) => ((lang === 'en' ? enPart : frPart).match(/\['/g) || []).length;
-    assert.equal(count('en'), count('fr')); assert.ok(count('en') >= 5);
-    assert.equal(/FCFA|#[0-9a-f]*(7c3aed|8b5cf6|6d28d9)/i.test(js), false);
+    const pub = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
+    const html = pub('index.html');
+    assert.ok(html.indexOf('/guide.js') > 0 && html.indexOf('/welcome.js') > html.indexOf('/guide.js') && html.indexOf('/welcome.js') < html.indexOf('/app.js'));
+    assert.ok(fs.statSync(path.join(__dirname, '..', 'public', 'img', 'welcome-bg.jpg')).size > 50_000);
+    const w = pub('welcome.js'); const css = pub('styles.css');
+    assert.match(w, /navigator\.webdriver/); assert.match(w, /sessionStorage/); assert.match(w, /href="#\/guide"/); assert.match(css, /welcome-bg\.jpg/);
+    const en = w.split('    en: {')[1].split('    fr: {')[0]; const fr = w.split('    fr: {')[1].split('  };')[0];
+    for (const k of ['tag', 'c1', 'c2', 'c3', 'prep', 'guide']) { assert.ok(new RegExp(`${k}:`).test(en), 'en ' + k); assert.ok(new RegExp(`${k}:`).test(fr), 'fr ' + k); }
+    assert.equal(/FCFA|7c3aed|8b5cf6|6d28d9/i.test(w + css.slice(css.indexOf('/* v27'))), false);
+    const g = pub('guide.js'); const ge = g.split('    en: {')[1].split('    fr: {')[0]; const gf = g.split('    fr: {')[1];
+    const n = (x) => (x.match(/\['/g) || []).length; assert.equal(n(ge), n(gf)); assert.ok(n(ge) >= 5);
+    assert.match(pub('app.js'), /#\\\/guide/); assert.equal(/data-action="tn-guide"/.test(pub('testnet.js')), false, 'the only Guide button is on the welcome page');
   });
 
   T.server.close();

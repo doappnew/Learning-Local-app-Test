@@ -65,7 +65,7 @@
       el.innerHTML = `<div class="card"><h2>${esc(tx('title'))}</h2><p class="muted">${esc(tx('sub'))}</p>
         <p><strong>${d.done}/${d.total}</strong> ${esc(tx('done'))}</p>
         <ul class="tn-steps" style="list-style:none;padding:0;margin:.4rem 0">${STEPS.map((k) => `<li style="margin:.35rem 0">${d.steps[k] ? '✅' : '⬜'} <strong>${esc(tx('s_' + k))}</strong>${d.steps[k] ? '' : `<br><span class="muted">${esc(tx('h_' + k))}</span>`}</li>`).join('')}</ul>
-        ${receiveHtml(rc)}<div class="actions"><button class="btn small" data-action="tn-feedback">${esc(tx('send'))}</button><button class="btn small alt" data-action="tn-guide">${esc(tx('guide'))}</button></div></div>`;
+        ${receiveHtml(rc)}<div class="actions"><button class="btn small" data-action="tn-feedback">${esc(tx('send'))}</button></div></div>`;
     } catch { /* card simply stays hidden */ }
   }
 
