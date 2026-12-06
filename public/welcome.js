@@ -27,8 +27,48 @@
   function startSync() { if (!syncTimer) { syncTimer = setInterval(sync, 4000); sync(); } }
   startSync();
 
+
+  // ---- sign-in lock: the app stays blocked until the person is signed in with Pi (token kept by app.js under ll_token).
+  // Watches the session all the time: after a sign-out, or when the server refuses an old token, the lock comes back.
+  function installLock() {
+    const L = {
+      en: { t: 'Sign in to continue', p: 'Sign in with your Pi account to enter Learning Local. Nothing in the app can be used before you sign in.', b: 'Sign in with Pi', n: 'Open this app in Pi Browser to sign in.', lang: 'EN | FR' },
+      fr: { t: 'Connectez-vous pour continuer', p: "Connectez-vous avec votre compte Pi pour entrer dans Learning Local. Rien dans l'application n'est utilisable avant la connexion.", b: 'Se connecter avec Pi', n: "Ouvrez cette application dans Pi Browser pour vous connecter.", lang: 'FR | EN' },
+    };
+    const st = document.createElement('style');
+    st.textContent = `
+#toast { z-index: 10001 !important; }
+html.lock-on, html.lock-on body { overflow: hidden; }
+#signlock { position: fixed; inset: 0; z-index: 9998; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px 26px; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: radial-gradient(120% 80% at 50% 30%, #0b3a8f 0%, #06245f 58%, #04163d 100%); }
+#signlock img { width: 92px; height: 92px; object-fit: contain; background: #fff; padding: 7px; box-sizing: border-box; border-radius: 24px; box-shadow: 0 10px 36px rgba(0,0,0,.35); }
+#signlock h2 { margin: 24px 0 8px; font-size: 1.4rem; font-weight: 800; }
+#signlock p { margin: 0 auto; max-width: 320px; line-height: 1.5; color: #d6e5ff; font-size: .98rem; }
+#signlock .sl-btn { margin-top: 26px; width: min(100%, 320px); border: 0; border-radius: 14px; padding: 15px 16px; font: inherit; font-size: 1.08rem; font-weight: 800; cursor: pointer; background: linear-gradient(180deg, #ffd978, #f6be43); color: #06245f; box-shadow: 0 8px 24px rgba(246,190,67,.35); }
+#signlock .sl-btn:disabled { opacity: .6; }
+#signlock .sl-note { margin-top: 14px; font-size: .82rem; color: rgba(214,229,255,.75); }
+#signlock .sl-lang { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; border: 1.5px solid #f6be43; background: rgba(6,36,95,.5); color: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+`;
+    document.head.appendChild(st);
+    let el = null; let lg = (rd('ll_lang') || navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+    const paintLock = () => {
+      const x = L[lg];
+      el.innerHTML = `<button class="sl-lang" data-lk="lang" aria-label="Language">${x.lang}</button><img src="/img/logo-mark.png" alt="" width="92" height="92"><h2>${x.t}</h2><p>${x.p}</p><button class="sl-btn" data-action="sign-in">${x.b}</button><div class="sl-note">${x.n}</div>`;
+    };
+    const check = () => {
+      const signed = !!rd('ll_token');
+      if (signed && el) { el.remove(); el = null; document.documentElement.classList.remove('lock-on'); }
+      if (!signed && !el) {
+        el = document.createElement('div'); el.id = 'signlock'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Learning Local');
+        el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-lk="lang"]'); if (b) { lg = lg === 'fr' ? 'en' : 'fr'; wr('ll_lang', lg); paintLock(); } });
+        document.body.appendChild(el); paintLock(); document.documentElement.classList.add('lock-on');
+      }
+    };
+    check(); setInterval(check, 300);
+  }
+
   const forced = /[?&]splash=1/.test(location.search);
   if (!forced && navigator.webdriver) return;
+  installLock();
   let seen = false; try { seen = sessionStorage.getItem('ll_welcome') === '1'; } catch { /* show it */ }
   if (!forced && seen && getAcc()) return; // already shown this session and already accepted
   try { sessionStorage.setItem('ll_welcome', '1'); } catch { /* ignore */ }

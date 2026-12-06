@@ -6,7 +6,7 @@
     en: {
       nav_home: 'Home', nav_browse: 'Browse', nav_teach: 'Teach', nav_learning: 'Learning', nav_me: 'Me',
       sign_in: 'Sign in with Pi', sign_in_short: 'Sign in', price_label: 'Price', sign_out: 'Sign out', signing_in: 'Signing in...',
-      open_in_pi: 'Open this app in Pi Browser to sign in and pay. You can still browse the courses here.',
+      open_in_pi: 'Open this app in Pi Browser to sign in and use the app.',
       signin_failed: 'Sign-in did not work. Please try again in Pi Browser.',
       signin_needed: 'Please sign in with Pi first.',
       hero_title: 'Learn from people near you. Teach what you know.',
@@ -61,7 +61,7 @@
     fr: {
       nav_home: 'Accueil', nav_browse: 'Cours', nav_teach: 'Enseigner', nav_learning: 'Mes cours', nav_me: 'Moi',
       sign_in: 'Connexion avec Pi', sign_in_short: 'Connexion', price_label: 'Prix', sign_out: 'Se déconnecter', signing_in: 'Connexion...',
-      open_in_pi: 'Ouvrez cette application dans Pi Browser pour vous connecter et payer. Vous pouvez quand même parcourir les cours ici.',
+      open_in_pi: 'Ouvrez cette application dans Pi Browser pour vous connecter et utiliser l\'application.',
       signin_failed: "La connexion n'a pas marché. Réessayez dans Pi Browser.",
       signin_needed: "Connectez-vous d'abord avec Pi.",
       hero_title: 'Apprenez auprès de gens près de chez vous. Enseignez ce que vous savez.',
