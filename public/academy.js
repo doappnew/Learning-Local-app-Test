@@ -671,13 +671,13 @@
   function captionsHtml() {
     if (!L) return '';
     if (L.showAll) return L.units.map((u, i) => `<span class="${i === L.i && L.status === 'playing' ? 'now' : ''}">${esc(u.text)}</span>`).join(' ');
-    // The sentence being spoken is shown whole, the moment its voice starts, so the text is never behind or ahead of the audio.
-    const from = Math.max(0, L.i - 1);
-    return L.units.slice(from, L.i + 2).map((u, k) => {
-      const idx = from + k;
+    // The text follows the voice: the words appear as they are spoken, never before (the teacher's next words stay hidden).
+    const shown = L.units.slice(Math.max(0, L.i - 1), L.i + 1);
+    return shown.map((u, k) => {
+      const idx = Math.max(0, L.i - 1) + k;
       if (idx < L.i) return `<span class="past">${esc(u.text)}</span>`;
-      if (idx === L.i) return `<span class="now">${esc(u.text)}</span>`;
-      return `<span class="soon">${esc(u.text)}</span>`;
+      const words = u.text.split(' '); const n = L.status === 'done' ? words.length : Math.max(1, Math.round(words.length * Math.min(1, L.frac || 0)));
+      return `<span class="now">${esc(words.slice(0, n).join(' '))}</span>${n < words.length ? `<span class="soon"> ${esc(words.slice(n).join(' '))}</span>` : ''}`;
     }).join(' ');
   }
   function updateStage() {
@@ -806,7 +806,7 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   function countdownText(kind, since) {
-    const est = clamp(typical(kind, kind === 'reply' ? 12000 : 6000), 4000, 5 * 60000);
+    const est = clamp(typical(kind, kind === 'reply' ? 30000 : 8000), kind === 'reply' ? 25000 : 4000, 5 * 60000); // the teacher's answer takes 25 to 30 s in practice
     const left = est - (Date.now() - since);
     return left > 0 ? `${tr(kind === 'reply' ? 'stage_cd' : 'stage_audio_cd')} ${mmss(left)}` : tr('stage_cd_late');
   }
