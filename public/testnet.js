@@ -11,6 +11,8 @@
       s_signin: 'Sign in with Pi', s_enrolled: 'Enrol in a course', s_paid: 'Pay a subscription', s_tutor: 'Write to the tutor', s_quiz: 'Take a quiz', s_periods: 'Choose your daily periods', s_feedback: 'Send feedback',
       h_signin: 'Done as soon as you are signed in.', h_enrolled: 'Open Courses, pick one and press Start.', h_paid: 'Choose a plan and pay. Test-Pi has no value.', h_tutor: 'Open your course and send the teacher a message.',
       h_quiz: 'Open the Quiz tab, answer and submit.', h_periods: 'In My courses, pick morning, afternoon or evening and save.', h_feedback: 'Use the button below to tell us what you saw.',
+      rc_btn: 'Receive my test payment (Testnet)', rc_note: 'The app sends you a small amount of Test-Pi, which has no value. Only a few places.', rc_got: 'Test payment received. Thank you!', rc_pending: 'Your test payment is on its way.', rc_full: 'All test places are taken.', rc_closed: 'Tests are closed.', rc_invite: 'A place is open: you can receive a test payment from the app.', rc_sending: 'Sending...',
+      rc_e_user_not_found: 'Sign in again in Pi Browser, then try again.', rc_e_wallet_empty: 'The app test wallet is empty or not activated.', rc_e_already: 'You already received your test payment.', rc_e_full: 'All test places are taken.', rc_e_closed: 'Tests are closed.', rc_e_network_mismatch: 'Payment cancelled: it was not on Pi Testnet.', rc_e_other: 'Could not send now. Try again later.',
       fb_title: 'Your feedback', cat: 'About', c_login: 'Sign-in', c_payment: 'Payment', c_tutor: 'Tutor', c_display: 'Display', c_other: 'Other', ph: 'What happened? (500 characters max, no links)', cancel: 'Cancel', thanks: 'Thank you, feedback sent.', fail: 'Could not send. Try again.',
     },
     fr: {
@@ -18,6 +20,8 @@
       s_signin: 'Se connecter avec Pi', s_enrolled: 'S\'inscrire à un cours', s_paid: 'Payer un abonnement', s_tutor: 'Écrire au professeur', s_quiz: 'Faire un quiz', s_periods: 'Choisir vos périodes de la journée', s_feedback: 'Envoyer un retour',
       h_signin: 'Fait dès que vous êtes connecté.', h_enrolled: 'Ouvrez Cours, choisissez-en un et appuyez sur Commencer.', h_paid: 'Choisissez une formule et payez. Le Test-Pi n\'a aucune valeur.', h_tutor: 'Ouvrez votre cours et envoyez un message au professeur.',
       h_quiz: 'Ouvrez l\'onglet Quiz, répondez et validez.', h_periods: 'Dans Mes cours, choisissez matin, après-midi ou soir et enregistrez.', h_feedback: 'Utilisez le bouton ci-dessous pour nous dire ce que vous avez vu.',
+      rc_btn: 'Recevoir mon envoi de test (Testnet)', rc_note: 'L\'application vous envoie un petit montant de Test-Pi, sans aucune valeur. Places limitées.', rc_got: 'Envoi de test reçu. Merci !', rc_pending: 'Votre envoi de test est en cours.', rc_full: 'Toutes les places de test sont prises.', rc_closed: 'Les tests sont clôturés.', rc_invite: 'Une place est libre : vous pouvez recevoir un envoi de test de l\'application.', rc_sending: 'Envoi en cours...',
+      rc_e_user_not_found: 'Connectez-vous à nouveau dans Pi Browser puis réessayez.', rc_e_wallet_empty: 'Le portefeuille de test de l\'application est vide ou non activé.', rc_e_already: 'Vous avez déjà reçu votre envoi de test.', rc_e_full: 'Toutes les places de test sont prises.', rc_e_closed: 'Les tests sont clôturés.', rc_e_network_mismatch: 'Paiement annulé : il n\'était pas sur Pi Testnet.', rc_e_other: 'Envoi impossible pour le moment. Réessayez plus tard.',
       fb_title: 'Votre retour', cat: 'Sujet', c_login: 'Connexion', c_payment: 'Paiement', c_tutor: 'Professeur', c_display: 'Affichage', c_other: 'Autre', ph: 'Que s\'est-il passé ? (500 caractères max, pas de liens)', cancel: 'Annuler', thanks: 'Merci, retour envoyé.', fail: 'Envoi impossible. Réessayez.',
     },
   };
@@ -57,11 +61,23 @@
     if (!el || !C.state.user || !(await isTestnet())) return;
     try {
       const d = await C.api('/test/me');
+      const rc = await C.api('/test/receive').catch(() => ({ enabled: false }));
       el.innerHTML = `<div class="card"><h2>${esc(tx('title'))}</h2><p class="muted">${esc(tx('sub'))}</p>
         <p><strong>${d.done}/${d.total}</strong> ${esc(tx('done'))}</p>
         <ul class="tn-steps" style="list-style:none;padding:0;margin:.4rem 0">${STEPS.map((k) => `<li style="margin:.35rem 0">${d.steps[k] ? '✅' : '⬜'} <strong>${esc(tx('s_' + k))}</strong>${d.steps[k] ? '' : `<br><span class="muted">${esc(tx('h_' + k))}</span>`}</li>`).join('')}</ul>
-        <div class="actions"><button class="btn small" data-action="tn-feedback">${esc(tx('send'))}</button><button class="btn small alt" data-action="tn-guide">${esc(tx('guide'))}</button></div></div>`;
+        ${receiveHtml(rc)}<div class="actions"><button class="btn small" data-action="tn-feedback">${esc(tx('send'))}</button><button class="btn small alt" data-action="tn-guide">${esc(tx('guide'))}</button></div></div>`;
     } catch { /* card simply stays hidden */ }
+  }
+
+  function receiveHtml(rc) {
+    if (!rc || !rc.enabled) return '';
+    const note = rc.notice === 'invite' ? `<p class="hint">${esc(tx('rc_invite'))}</p>` : rc.notice === 'received' ? `<p><strong>${esc(tx('rc_got'))}</strong></p>` : '';
+    if (rc.state === 'available') return `<div class="tn-rc">${note}<p class="muted">${esc(tx('rc_note'))}</p><button class="btn small" data-action="tn-receive">${esc(tx('rc_btn'))}</button></div>`;
+    if (rc.state === 'received') return `<div class="tn-rc">${note || `<p>${esc(tx('rc_got'))}</p>`}</div>`;
+    if (rc.state === 'pending') return `<div class="tn-rc"><p>${esc(tx('rc_pending'))}</p></div>`;
+    if (rc.state === 'full') return `<div class="tn-rc"><p class="muted">${esc(tx('rc_full'))}</p></div>`;
+    if (rc.state === 'closed') return `<div class="tn-rc"><p class="muted">${esc(tx('rc_closed'))}</p></div>`;
+    return '';
   }
 
   const csvFetch = async () => {
@@ -77,7 +93,7 @@
   async function mountAdmin(el) {
     if (!el || !(await isTestnet())) return;
     try {
-      const [sum, tl, inc, h] = await Promise.all([C.api('/test/admin/summary'), C.api('/test/admin/testers'), C.api('/academy/admin/incidents'), ready()]);
+      const [sum, tl, inc, h, rcv] = await Promise.all([C.api('/test/admin/summary'), C.api('/test/admin/testers'), C.api('/academy/admin/incidents'), ready(), C.api('/test/admin/receive')]);
       const row = (p) => `<tr><td>${esc(p.username)}${p.label ? `<br><span class="muted">${esc(p.label)}</span>` : ''}</td><td>${esc(when(p.first_login))}${p.not_yet ? '<br><span class="muted">pas encore connecté</span>' : ''}</td><td>${p.done}/${p.total}<br><span class="muted" style="letter-spacing:1px">${stepMark(p)}</span></td><td>${esc(p.plan || '—')}<br>${esc(p.sub_status || '—')}${p.paid_at ? `<br>${esc(when(p.paid_at))}` : ''}</td><td>${p.messages_today}</td><td>${p.feedback}</td></tr>`;
       const table = (rows) => `<div style="overflow-x:auto"><table class="tn-table" style="width:100%;font-size:.85rem"><tr><th>Pionnier</th><th>1re connexion</th><th>Étapes</th><th>Abonnement</th><th>Msg auj.</th><th>Retours</th></tr>${rows.map(row).join('')}</table></div>`;
       const quota = sum.ai_quota_429_last_hour > 5;
@@ -96,6 +112,10 @@
         <details class="card"><summary><strong>9. Retours des testeurs (${sum.feedback.length})</strong></summary>
           <select id="tn-cat"><option value="">Toutes les catégories</option>${Object.keys(CAT_FR).map((k) => `<option value="${k}">${CAT_FR[k]}</option>`).join('')}</select>
           <div id="tn-fb">${fbHtml(sum.feedback, '')}</div></details>
+        <details class="card"><summary><strong>11. Test de réception (${rcv.rows.length}/${rcv.max})${rcv.closed ? ' — clôturé' : ''}</strong></summary>
+          <p class="muted">Fonction ${rcv.enabled ? 'activée' : 'désactivée (il manque TEST_RECEIVE_ENABLED, PI_API_KEY ou WALLET_PRIVATE_SEED dans Render)'} · montant ${esc(rcv.amount)} Test-Pi par pionnier${rcv.closed ? ` · clôturé le ${esc(when(rcv.closed_at))} par ${esc(rcv.closed_by)}` : ''}</p>
+          <div style="overflow-x:auto"><table class="tn-table" style="width:100%;font-size:.85rem"><tr><th>Pionnier</th><th>Date</th><th>Montant</th><th>Statut</th><th>txid</th><th>Erreur</th></tr>${rcv.rows.map((x) => `<tr><td>${esc(x.username)}</td><td>${esc(when(x.created_at))}</td><td>${esc(Number(x.amount))}</td><td>${esc(x.status)}</td><td>${esc(x.txid ? String(x.txid).slice(0, 10) + '…' : '—')}</td><td>${esc(x.last_error || '—')}</td></tr>`).join('')}</table></div>
+          ${rcv.closed ? '' : '<div class="actions"><button class="btn small danger" data-action="tn-close">Clôturer les tests</button></div>'}</details>
         <details class="card"><summary><strong>10. Incidents de paiement (${inc.incidents.filter((i) => i.status === 'open').length} ouverts)</strong></summary>
           ${inc.incidents.map((i) => `<div class="card"><p><b>${esc(i.username)}</b> · ${esc(i.kind)} · ${esc(i.status)} · ${esc(when(i.created_at))}</p><p class="muted">${esc(i.note)}</p>${i.status === 'open' ? `<button class="btn small" data-action="tn-recheck" data-id="${esc(i.id)}">Revérifier</button>` : ''}</div>`).join('') || '<p class="muted">Aucun incident.</p>'}</details>`;
       sumCache = sum;
@@ -117,6 +137,13 @@
       try { await C.api('/test/feedback', { method: 'POST', body: { category, text } }); C.toast(tx('thanks')); document.getElementById('modal').hidden = true; document.getElementById('modal').innerHTML = ''; mountMe(document.getElementById('tn-card')); }
       catch { C.toast(tx('fail'), true); }
     };
+    a['tn-receive'] = async (el) => {
+      if (el) { el.disabled = true; el.textContent = tx('rc_sending'); }
+      try { await C.api('/test/receive', { method: 'POST' }); C.toast(tx('rc_got')); }
+      catch (e) { C.toast(tx('rc_e_' + (e.code || 'other')) || tx('rc_e_other'), true); }
+      mountMe(document.getElementById('tn-card'));
+    };
+    a['tn-close'] = async () => { if (!confirm('Clôturer les tests de réception ?')) return; try { await C.api('/test/admin/receive/close', { method: 'POST' }); mountAdmin(document.getElementById('adm-test')); } catch { C.toast('Échec.', true); } };
     a['tn-csv'] = async () => { try { await csvFetch(); } catch { C.toast('Export impossible.', true); } };
     a['tn-add'] = async () => { try { await C.api('/test/admin/testers', { method: 'POST', body: { pi_username: (document.getElementById('tn-user') || {}).value, label: (document.getElementById('tn-label') || {}).value } }); C.toast('Testeur ajouté.'); mountAdmin(document.getElementById('adm-test')); } catch { C.toast('Nom invalide ou liste pleine (10 max).', true); } };
     a['tn-del'] = async (el) => { try { await C.api(`/test/admin/testers/${encodeURIComponent(el.dataset.id)}`, { method: 'DELETE' }); mountAdmin(document.getElementById('adm-test')); } catch { C.toast('Échec.', true); } };

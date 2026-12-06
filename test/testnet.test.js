@@ -38,8 +38,8 @@ async function main() {
   await t('health: public, network, AI and DB state, no secrets', async () => {
     const r = await call('GET', '/api/health');
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.data).sort(), ['ai_ready', 'db', 'network', 'ok', 'version']);
-    assert.equal(r.data.network, 'testnet'); assert.equal(r.data.ai_ready, true); assert.equal(r.data.db, true); assert.equal(r.data.ok, true);
+    assert.deepEqual(Object.keys(r.data).sort(), ['ai_ready', 'db', 'network', 'ok', 'test_receive', 'version']);
+    assert.equal(r.data.test_receive, 'désactivé'); assert.equal(r.data.network, 'testnet'); assert.equal(r.data.ai_ready, true); assert.equal(r.data.db, true); assert.equal(r.data.ok, true);
     env.claude.configured = false; assert.equal((await call('GET', '/api/health')).data.ai_ready, false); env.claude.configured = true;
   });
 

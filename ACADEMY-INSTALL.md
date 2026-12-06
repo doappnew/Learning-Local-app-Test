@@ -162,3 +162,13 @@ Render variables (Testnet) to fill yourself: `PI_NETWORK=testnet`, `GEMINI_API_K
 ## v23 — several Gemini keys
 
 Render variable `GEMINI_API_KEYS` = `key1,key2,key3` (comma separated; each key from its own Google AI Studio project). `GEMINI_API_KEY` still works and is added to the list. A key that answers 429 (quota) is set aside for 5 minutes and the same request goes to the next key. Keys are never logged. Also removes a duplicated copy of `createGeminiClient` in `server/academy/tutor.js` (the later copy was the one in use, so behaviour is unchanged).
+
+## v24 — Testnet "test de réception" (A2U) — TESTNET ONLY
+
+**Migration (replayable, not applied by the code): `db/migration-test-receive.sql`** — tables `test_receive`, `test_receive_settings`, `test_receive_notices` (RLS on).
+**Dependency to install:** `npm install @stellar/stellar-sdk` (used only to sign the Testnet transaction; passphrase "Pi Testnet" and Horizon `https://api.testnet.minepi.com` are fixed in code).
+
+Render variables (Testnet, fill them yourself): `TEST_RECEIVE_ENABLED=1`, `PI_API_KEY`, `WALLET_PRIVATE_SEED` (server variable only, never in code/logs/health), optional `TEST_RECEIVE_AMOUNT` (default 0.1, capped at 1 in code), `TEST_RECEIVE_MAX` (default 5). The function is OFF unless all three of `TEST_RECEIVE_ENABLED=1`, `PI_API_KEY` and `WALLET_PRIVATE_SEED` are set, and only exists when `PI_NETWORK=testnet`.
+
+Routes: `GET/POST /api/test/receive`, `GET /api/test/admin/receive`, `POST /api/test/admin/receive/close`. Button "Recevoir mon envoi de test (Testnet)" in the Me card; owner section 11. `/api/health` shows `test_receive: activé|désactivé` on Testnet only.
+Locks: this service runs one instance, so "one A2U at a time" and the reservation use an in-process queue; the reservation also runs in one database transaction with `pg_advisory_xact_lock`.

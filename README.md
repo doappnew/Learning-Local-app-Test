@@ -41,6 +41,14 @@ with **its own database** and **its own Pi app (Testnet) and API key**. It never
 - Tester guide: `docs/TESTEURS.md` (also shown in the app, "Guide" button).
 - **Database migration (run it yourself, once, on the Testnet database): `db/migration-v10-test-module.sql`** — creates `test_testers`, `test_feedback` and `ai_payment_incidents` (RLS on). It can be replayed.
 
+## Testnet "test de réception" (A2U)
+- Testnet only: with `PI_NETWORK=mainnet` the routes and the health field do not exist. The Stellar passphrase `Pi Testnet` and the Horizon address `https://api.testnet.minepi.com` are fixed in code; there is no path to Mainnet.
+- A Pioneer taps "Recevoir mon envoi de test (Testnet)" in the Me card and receives a small Test-Pi amount from the app wallet (one send per account, 5 places by default, one A2U at a time). The server decides the amount and the recipient (from the database).
+- Owner section: list of Pioneers who received, and a button to close the test (date and author are kept).
+- Routes: `GET/POST /api/test/receive`, `GET /api/test/admin/receive`, `POST /api/test/admin/receive/close`. `/api/health` shows `test_receive: activé|désactivé`.
+- Dependency: `@stellar/stellar-sdk` (signs the Testnet transaction).
+- **Database migration (run it yourself, once, on the Testnet database): `db/migration-test-receive.sql`** — creates `test_receive`, `test_receive_settings` and `test_receive_notices` (RLS on). It can be replayed.
+
 ## Stack
 Node 22, Express, PostgreSQL, a front end without a build step in `public/`.
 
@@ -64,6 +72,10 @@ All values are entered **by you in Render** (never in the code). `.env.example` 
 | `AI_MODEL` | no | Model name. Default: `gemini-3.5-flash` (falls back to `gemini-3.1-flash-lite`, then `gemini-2.5-flash`, on 404) or `claude-sonnet-5-5`. |
 | `AI_TTS_MODEL` | no | Gemini text-to-speech model used when the phone has no voice for the Listen button. Default: tries `gemini-3.8-flash-lite-tts`, `gemini-3.8-flash-tts`, `gemini-3.1-flash-tts-preview`. |
 | `APP_VERSION` | no | Version shown by `/api/health` and the test module. Default: the `package.json` version. |
+| `TEST_RECEIVE_ENABLED` | no | `1` turns on the Testnet "test de réception" (A2U). Off unless this, `PI_API_KEY` and `WALLET_PRIVATE_SEED` are all set. |
+| `WALLET_PRIVATE_SEED` | for the test de réception | Secret of the **Testnet** app wallet (starts with S). Server variable only, enter it yourself in Render; never in code, logs or `/api/health`. |
+| `TEST_RECEIVE_AMOUNT` | no | Test-Pi amount sent to each Pioneer. Default `0.1`, capped at `1` in code. |
+| `TEST_RECEIVE_MAX` | no | Maximum number of Pioneers who can receive. Default `5`. |
 | `NODE_VERSION` | recommended | `22` on Render. |
 
 ## Run locally

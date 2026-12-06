@@ -36,6 +36,9 @@ function createPiClient({ apiKey }) {
     approve: (id) => call(`/payments/${enc(id)}/approve`, { method: 'POST' }),
     complete: (id, txid) => call(`/payments/${enc(id)}/complete`, { method: 'POST', body: { txid } }),
     cancel: (id) => call(`/payments/${enc(id)}/cancel`, { method: 'POST' }),
+    // App-to-user payments (Testnet test-receive). Body shape: { payment: {...} } first, flat as a fallback (see testreceive.js).
+    createA2U: (body) => call('/payments', { method: 'POST', body }),
+    incompleteServer: () => call('/payments/incomplete_server_payments'),
   };
 }
 

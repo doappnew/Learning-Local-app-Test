@@ -5,7 +5,7 @@ const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const { createApp } = require('../server/app');
 
-async function makeEnv({ admins = ['adonasgo'], users = {}, network } = {}) {
+async function makeEnv({ admins = ['adonasgo'], users = {}, network, extra = {} } = {}) {
   const { btree_gist } = await import('@electric-sql/pglite/contrib/btree_gist');
   const pg = new PGlite({ extensions: { btree_gist } });
   await pg.exec(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
@@ -52,7 +52,7 @@ async function makeEnv({ admins = ['adonasgo'], users = {}, network } = {}) {
     },
   };
   // `config` is returned so a test can switch a setting (read on every request) and restore it.
-  const config = { jwtSecret: 'test-secret-test-secret', admins, validationKey: 'KEY123', contactPiUsername: 'ADONASGO', rateScale: 1000, network, allowEarlyComplete: false };
+  const config = { jwtSecret: 'test-secret-test-secret', admins, validationKey: 'KEY123', contactPiUsername: 'ADONASGO', rateScale: 1000, network, ...extra, allowEarlyComplete: false };
   const app = createApp({ db, pi, claude, config });
   const registerSubPayment = (id, uid, subscriptionId, amount) => {
     payments[id] = { identifier: id, user_uid: uid, amount, metadata: { subscriptionId }, status: { developer_approved: false, developer_completed: false, cancelled: false, user_cancelled: false }, transaction: null };
