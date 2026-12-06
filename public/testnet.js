@@ -139,7 +139,12 @@
     };
     a['tn-receive'] = async (el) => {
       if (el) { el.disabled = true; el.textContent = tx('rc_sending'); }
-      try { await C.api('/test/receive', { method: 'POST' }); C.toast(tx('rc_got')); }
+      try {
+        // Pi only lets the app send to a user who granted the "payments" permission in this session (otherwise: missing_scope).
+        const pay = window.LLAcademy && window.LLAcademy._pay;
+        if (pay && pay.ensurePayAuth) await pay.ensurePayAuth();
+        await C.api('/test/receive', { method: 'POST' }); C.toast(tx('rc_got'));
+      }
       catch (e) { C.toast(tx('rc_e_' + (e.code || 'other')) || tx('rc_e_other'), true); }
       mountMe(document.getElementById('tn-card'));
     };
