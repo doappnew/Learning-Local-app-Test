@@ -38,7 +38,8 @@
     en: {
       privacy: 'Privacy policy', terms: 'Terms of use',
       introTitle: 'What is Learning Local for?',
-      intro: ['Learn with virtual teachers: 39 courses in 11 fields (languages, technology, business, trades, health and more), explained aloud, at your own pace.', 'Ask your teacher questions at any time. The lesson adapts to your level.', 'Quizzes to measure your progress, and PDF sheets to keep.', 'You pay once in Pi for the period you choose (no automatic renewal).'],
+      introLead: 'Learning Local is an academy that guides and supports each learner in many fields of training, step by step, at their own pace.',
+      intro: ['39 courses in 11 fields: languages, technology, business, trades, health and more.', 'Virtual teachers explain every lesson aloud and answer your questions at any time. The lesson adapts to your level.', 'Quizzes to measure your progress, and PDF sheets to keep.', 'You pay once in Pi for the period you choose (no automatic renewal).'],
       introEnd: 'Before you start, please read the terms of use below.', step: (n) => `Step ${n} of 2`, back: 'Back', cont: 'Continue',
       hint: 'Scroll to the end of the text to continue.', ready: 'You can continue.',
       check: 'I have read and I accept the terms of use.', accept: 'Accept and enter', loading: 'Loading...',
@@ -48,7 +49,8 @@
     fr: {
       privacy: 'Politique de confidentialité', terms: "Conditions d'utilisation",
       introTitle: 'À quoi sert Learning Local ?',
-      intro: ['Apprendre avec des professeurs virtuels : 39 cours dans 11 domaines (langues, informatique, affaires, métiers, santé et plus), expliqués à voix haute, à votre rythme.', 'Posez vos questions au professeur à tout moment. La leçon s\'adapte à votre niveau.', 'Des quiz pour mesurer vos progrès et des fiches PDF à conserver.', 'Vous payez une seule fois en Pi pour la période choisie (aucun renouvellement automatique).'],
+      introLead: 'Learning Local est une académie qui accompagne chaque apprenant dans de nombreux domaines de formation, pas à pas, à son rythme.',
+      intro: ['39 cours répartis en 11 domaines : langues, informatique, affaires, métiers, santé et plus.', 'Des professeurs virtuels expliquent chaque leçon à voix haute et répondent à vos questions à tout moment. La leçon s\'adapte à votre niveau.', 'Des quiz pour mesurer vos progrès et des fiches PDF à conserver.', 'Vous payez une seule fois en Pi pour la période choisie (aucun renouvellement automatique).'],
       introEnd: 'Avant de commencer, lisez les conditions d\'utilisation ci-dessous.', step: (n) => `Étape ${n} sur 2`, back: 'Retour', cont: 'Continuer',
       hint: 'Faites défiler jusqu\'à la fin du texte pour continuer.', ready: 'Vous pouvez continuer.',
       check: "J'ai lu et j'accepte les conditions d'utilisation.", accept: 'Accepter et entrer', loading: 'Chargement...',
@@ -91,6 +93,7 @@ html.gate-on, html.gate-on body { overflow: hidden; }
 .gt-intro h2 { margin: 0 0 6px !important; font-size: 1.12rem !important; color: #06245f; }
 .gt-intro ul { margin: 0; padding-left: 1.1rem; } .gt-intro li { margin: .35rem 0 .5rem; }
 .gt-intro p { margin: .4rem 0 .6rem; font-weight: 700; color: #06245f; }
+.gt-intro p.gt-lead { font-weight: 600; font-size: 1.04rem; line-height: 1.5; color: #10243f; margin: 0 0 .5rem; }
 .gt-links { position: absolute; text-shadow: 0 1px 8px rgba(4,22,61,.9); left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px; animation: gt-fade .8s ease 4.2s both; z-index: 2; }
 .gt-links > div { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
 .gt-links a { color: #c9dcff; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; font-family: inherit; padding: 4px; }
@@ -207,7 +210,7 @@ html.gate-on, html.gate-on body { overflow: hidden; }
       </div>`;
     const doc = root.querySelector('#gt-doc'); const foot = root.querySelector('#gt-foot');
     let ok = true;
-    try { const el = await loadDoc(name); if (view.doc !== name) return; doc.innerHTML = (name === 'terms' ? `<div class="gt-intro"><h2>${esc(x.introTitle)}</h2><ul>${x.intro.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p>${esc(x.introEnd)}</p></div>` : '') + langHtml(el); } catch { ok = false; }
+    try { const el = await loadDoc(name); if (view.doc !== name) return; doc.innerHTML = (name === 'terms' ? `<div class="gt-intro"><h2>${esc(x.introTitle)}</h2><p class="gt-lead">${esc(x.introLead)}</p><ul>${x.intro.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p>${esc(x.introEnd)}</p></div>` : '') + langHtml(el); } catch { ok = false; }
     if (view.doc !== name || closed) return;
     if (!ok) {
       doc.innerHTML = `<p class="gt-load">${esc(x.fail)}</p>`;
