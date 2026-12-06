@@ -699,3 +699,27 @@ html[lang="en"] .tag-fr, html:not([lang="en"]) .tag-en { display: none; }
 .tabs a { color: #4a5b82; }
 .tabs a.active { color: #0756c9; }
 .tabs a.active svg { background: rgba(246,190,67,.28); box-shadow: 0 0 0 1.5px #f6be43; color: #06245f; }
+/* v34: tighter hero text zone, clearer stats, card rhythm, solid bottom bar, lighter header */
+.hero-body { margin-top: -62px; padding: 0 16px 12px; background: linear-gradient(180deg, rgba(6,36,95,0) 0, rgba(6,36,95,.78) 30px, #06245f 62px, #0640a0 100%); position: relative; }
+.hero h1 { font-size: 1.06rem; margin: 0; text-shadow: 0 1px 8px rgba(0,0,0,.45); }
+.hero h1::before { margin-bottom: 6px; }
+.hero p { font-size: .8rem; line-height: 1.35; margin: 4px 0 0; }
+.hero .row { margin-top: 10px; }
+.hero .row .btn { min-height: 40px; }
+.home-stats span { font-size: .64rem; line-height: 1.2; }
+.pop-grid { gap: 8px; padding: 10px 8px 10px; align-items: stretch; }
+.pop-card { gap: 8px; }
+.pop-card b { min-height: 3.6em; padding: 0 2px; line-height: 1.25; align-items: flex-start; padding-top: 2px; }
+.pop-go { margin-top: auto; padding: 8px 4px; }
+.tabs { background: #fff !important; border-top: 1px solid #dbe5f7 !important; box-shadow: 0 -8px 22px rgba(6,36,95,.16) !important; }
+main, #view { padding-bottom: 96px; }
+.top { min-height: 56px; padding: 7px 12px; }
+.brand small { display: none !important; }
+.brand .brand-logo, .brand img { width: 36px; height: 36px; }
+.top .chip, .top .btn { min-height: 36px; height: 36px; }
+/* v34b: slimmer bottom bar */
+.tabs { padding-top: 0 !important; }
+.tabs a { padding: 5px 0 4px !important; gap: 1px !important; font-size: .66rem !important; }
+.tabs svg { width: 21px !important; height: 21px !important; }
+.tabs a.active svg { width: 28px !important; height: 28px !important; padding: 3px !important; margin: -3px 0 -2px !important; }
+main, #view { padding-bottom: 76px; }
