@@ -36,14 +36,20 @@
   let lang = (rd('ll_lang') || navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
   const TX = {
     en: {
-      privacy: 'Privacy policy', terms: 'Terms of use', step: (n) => `Step ${n} of 2`, back: 'Back', cont: 'Continue',
+      privacy: 'Privacy policy', terms: 'Terms of use',
+      introTitle: 'What is Learning Local for?',
+      intro: ['Learn with virtual teachers: 39 courses in 11 fields (languages, technology, business, trades, health and more), explained aloud, at your own pace.', 'Ask your teacher questions at any time. The lesson adapts to your level.', 'Quizzes to measure your progress, and PDF sheets to keep.', 'You pay once in Pi for the period you choose (no automatic renewal).'],
+      introEnd: 'Before you start, please read the terms of use below.', step: (n) => `Step ${n} of 2`, back: 'Back', cont: 'Continue',
       hint: 'Scroll to the end of the text to continue.', ready: 'You can continue.',
       check: 'I have read and I accept the terms of use.', accept: 'Accept and enter', loading: 'Loading...',
       fail: 'The text could not be loaded. Check your connection, then try again.', retry: 'Try again', lang: 'EN | FR',
       tap: 'Tap to continue',
     },
     fr: {
-      privacy: 'Politique de confidentialité', terms: "Conditions d'utilisation", step: (n) => `Étape ${n} sur 2`, back: 'Retour', cont: 'Continuer',
+      privacy: 'Politique de confidentialité', terms: "Conditions d'utilisation",
+      introTitle: 'À quoi sert Learning Local ?',
+      intro: ['Apprendre avec des professeurs virtuels : 39 cours dans 11 domaines (langues, informatique, affaires, métiers, santé et plus), expliqués à voix haute, à votre rythme.', 'Posez vos questions au professeur à tout moment. La leçon s\'adapte à votre niveau.', 'Des quiz pour mesurer vos progrès et des fiches PDF à conserver.', 'Vous payez une seule fois en Pi pour la période choisie (aucun renouvellement automatique).'],
+      introEnd: 'Avant de commencer, lisez les conditions d\'utilisation ci-dessous.', step: (n) => `Étape ${n} sur 2`, back: 'Retour', cont: 'Continuer',
       hint: 'Faites défiler jusqu\'à la fin du texte pour continuer.', ready: 'Vous pouvez continuer.',
       check: "J'ai lu et j'accepte les conditions d'utilisation.", accept: 'Accepter et entrer', loading: 'Chargement...',
       fail: 'Le texte n\'a pas pu être chargé. Vérifiez votre connexion, puis réessayez.', retry: 'Réessayer', lang: 'FR | EN',
@@ -54,6 +60,7 @@
 
   const css = document.createElement('style');
   css.textContent = `
+@font-face { font-family: "GT Montserrat"; font-weight: 800; font-style: normal; font-display: swap; src: url(/fonts/montserrat-800.woff2) format("woff2"); }
 html.gate-on, html.gate-on body { overflow: hidden; }
 #gate { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   background: radial-gradient(120% 80% at 50% 38%, #0b3a8f 0%, #06245f 55%, #04163d 100%); transition: opacity .6s ease, transform .6s ease; }
@@ -62,26 +69,28 @@ html.gate-on, html.gate-on body { overflow: hidden; }
 .gt-splash { flex: 1; position: relative; overflow: hidden; }
 .gt-art { position: absolute; bottom: 0; left: 50%; width: min(100vw, calc(100vh * .5629)); aspect-ratio: 800 / 1421; container-type: inline-size; background: url(/img/welcome-bg.jpg) center / 100% 100% no-repeat; transform: translateX(-50%); animation: gt-appear 1.8s ease-out both; }
 .gt-art::before { content: ''; position: absolute; left: 0; right: 0; top: -40vh; height: calc(40vh + 14cqw); z-index: 0; pointer-events: none; background: linear-gradient(180deg, #06245f, #06245f calc(100% - 15cqw), rgba(6,36,95,0)); }
-@keyframes gt-appear { from { opacity: 0; transform: translateX(-50%) scale(.93); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+@keyframes gt-appear { from { opacity: 0; } to { opacity: 1; } }
 .gt-art > * { position: absolute; margin: 0; }
-.gt-glow { left: 23%; top: 13%; width: 54%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(150,220,255,.55), transparent 68%); mix-blend-mode: screen; pointer-events: none; opacity: 0; animation: gt-bloom 2s ease-out .3s both, gt-pulse 4.5s ease-in-out 2.3s infinite; }
+.gt-glow { left: 22%; top: 12%; width: 56%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(140,205,255,.38), transparent 66%); pointer-events: none; opacity: 0; animation: gt-bloom 2s ease-out .3s both, gt-pulse 4.5s ease-in-out 2.3s infinite; will-change: opacity, transform; }
 @keyframes gt-bloom { 0% { opacity: 0; transform: scale(.3); } 50% { opacity: 1; } 100% { opacity: .35; transform: scale(1.05); } }
-@keyframes gt-pulse { 0%, 100% { opacity: .18; transform: scale(1); } 50% { opacity: .6; transform: scale(1.06); } }
-.gt-orbits { inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.gt-orbits ellipse { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.gt-orbits .base { stroke: rgba(255,214,120,.22); stroke-width: 1.2; animation: gt-base 4s ease-in-out infinite; }
-.gt-orbits .comet { stroke: #ffe39a; stroke-width: 3.2; stroke-dasharray: 16 84; filter: drop-shadow(0 0 6px #f6be43) drop-shadow(0 0 12px rgba(246,190,67,.9)); animation: gt-run 6s linear infinite; }
-.gt-orbits .comet.b { stroke-width: 2.2; stroke-dasharray: 10 90; animation-duration: 8.5s; animation-direction: reverse; }
-.gt-orbits .comet.c { stroke-width: 2; stroke-dasharray: 12 88; animation-duration: 10s; }
-@keyframes gt-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
-@keyframes gt-base { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes gt-pulse { 0%, 100% { opacity: .15; transform: scale(1); } 50% { opacity: .55; transform: scale(1.05); } }
+.gt-orb { left: 0; top: 0; width: 800px; height: 1421px; transform-origin: 0 0; pointer-events: none; }
+.gt-comet { position: absolute; left: 0; top: 0; width: 120px; height: 7px; border-radius: 7px; background: linear-gradient(90deg, rgba(255,227,154,0), #ffe39a 85%, #fff6d6); box-shadow: 0 0 10px 2px rgba(246,190,67,.85); offset-rotate: auto; offset-anchor: 100% 50%; animation: gt-go var(--dur) linear var(--del) infinite both; will-change: offset-distance; }
+.gt-comet.s { width: 80px; height: 5px; }
+@keyframes gt-go { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 .gt-stars { inset: 0; pointer-events: none; }
-.gt-stars i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #ffd978; box-shadow: 0 0 10px 3px rgba(255,217,120,.8); opacity: 0; animation: gt-tw var(--t) ease-in-out var(--d) infinite; }
-@keyframes gt-tw { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } }
-.gt-name { left: 0; right: 0; top: 45.6%; font-size: 11.1cqw; line-height: 1.1; font-weight: 800; letter-spacing: -.005em; text-shadow: 0 .6cqw 3cqw rgba(6,36,95,.5); animation: gt-slide 2.4s cubic-bezier(.2,.7,.2,1) 1.6s both; }
+.gt-stars i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #ffd978; box-shadow: 0 0 8px 2px rgba(255,217,120,.8); opacity: 0; animation: gt-tw var(--t) ease-in-out var(--d) infinite; }
+@keyframes gt-tw { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.gt-name { left: 0; right: 0; top: 44.5%; text-align: center; font-family: "GT Montserrat", "Montserrat", "Segoe UI", system-ui, sans-serif; font-weight: 800; text-transform: uppercase; line-height: 1; animation: gt-slide 2.4s cubic-bezier(.2,.7,.2,1) 1.6s both; }
+.gt-name b { display: block; font-size: 9.6cqw; font-weight: 800; letter-spacing: .11em; padding-left: .11em; color: #fff; background: linear-gradient(180deg, #ffffff 30%, #cfe1ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.gt-name span { display: flex; align-items: center; justify-content: center; gap: 3.2cqw; margin-top: 2.6cqw; font-size: 5.4cqw; letter-spacing: .62em; padding-left: .62em; color: #f6be43; }
+.gt-name span::before, .gt-name span::after { content: ''; width: 11cqw; height: .45cqw; background: linear-gradient(90deg, transparent, #f6be43); border-radius: 1cqw; }
+.gt-name span::after { background: linear-gradient(270deg, transparent, #f6be43); }
 @keyframes gt-slide { from { transform: translateX(70vw); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
-.gt-bar { left: 13.8%; width: 72.4%; top: 54%; height: .35cqw; background: linear-gradient(90deg, transparent, #f6be43 30%, #ffe9a8 50%, #f6be43 70%, transparent); box-shadow: 0 0 2cqw rgba(246,190,67,.9); transform-origin: center; animation: gt-line 1.2s ease 3.8s both; }
-@keyframes gt-line { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
+.gt-intro { background: linear-gradient(180deg, #eaf2ff, #f8fbff); border: 1.5px solid #f6be43; border-radius: 14px; padding: 12px 14px 8px; margin: 0 0 18px; }
+.gt-intro h2 { margin: 0 0 6px !important; font-size: 1.12rem !important; color: #06245f; }
+.gt-intro ul { margin: 0; padding-left: 1.1rem; } .gt-intro li { margin: .35rem 0 .5rem; }
+.gt-intro p { margin: .4rem 0 .6rem; font-weight: 700; color: #06245f; }
 .gt-links { position: absolute; text-shadow: 0 1px 8px rgba(4,22,61,.9); left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px; animation: gt-fade .8s ease 4.2s both; z-index: 2; }
 .gt-links > div { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
 .gt-links a { color: #c9dcff; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; font-family: inherit; padding: 4px; }
@@ -104,7 +113,7 @@ html.gate-on, html.gate-on body { overflow: hidden; }
 .gt-btn.ghost { flex: 0 0 auto; background: #e8f0fc; color: #06245f; font-weight: 700; }
 .gt-btn:disabled { opacity: .4; cursor: not-allowed; }
 .gt-load { padding: 40px 20px; text-align: center; color: #4a6283; }
-@media (prefers-reduced-motion: reduce) { #gate *, #gate { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } .gt-stars { display: none; } }
+@media (prefers-reduced-motion: reduce) { #gate *, #gate { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } .gt-orb, .gt-stars { display: none; } }
 `;
   document.head.appendChild(css);
 
@@ -132,9 +141,17 @@ html.gate-on, html.gate-on body { overflow: hidden; }
   }
 
   // ---- screen 1: welcome. The owner's artwork (globe, robot, golden orbits) stays; golden lights run along its orbits and sparkle around it.
-  const STARS = Array.from({ length: 26 }, () => `<i style="left:${(6 + Math.random() * 88).toFixed(1)}%;top:${(7 + Math.random() * 38).toFixed(1)}%;--s:${(2 + Math.random() * 3).toFixed(1)}px;--t:${(2 + Math.random() * 3).toFixed(1)}s;--d:${(Math.random() * 4).toFixed(1)}s"></i>`).join('');
-  const ORB = (cx, cy, rx, ry, rot) => `transform="rotate(${rot} ${cx} ${cy})" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
-  const ORBITS = [[405, 405, 350, 118, -14], [400, 420, 300, 95, -22], [410, 390, 330, 150, 12]].map((o, i) => `<ellipse class="base" ${ORB(...o)}/><ellipse class="comet${i === 1 ? ' b' : i === 2 ? ' c' : ''}" pathLength="100" ${ORB(...o)}/>`).join('');
+  const STARS = Array.from({ length: 12 }, () => `<i style="left:${(8 + Math.random() * 84).toFixed(1)}%;top:${(8 + Math.random() * 36).toFixed(1)}%;--s:${(2 + Math.random() * 3).toFixed(1)}px;--t:${(2.4 + Math.random() * 3).toFixed(1)}s;--d:${(Math.random() * 4).toFixed(1)}s"></i>`).join('');
+  // golden lights travel along three ellipses that follow the orbits of the artwork (800 x 1421 units); only small elements move, so the phone stays smooth
+  const ellipsePath = (cx, cy, rx, ry, deg) => {
+    const a = (deg * Math.PI) / 180; const dx = rx * Math.cos(a); const dy = rx * Math.sin(a);
+    const f = (n) => n.toFixed(1);
+    return `M ${f(cx + dx)} ${f(cy + dy)} A ${rx} ${ry} ${deg} 1 1 ${f(cx - dx)} ${f(cy - dy)} A ${rx} ${ry} ${deg} 1 1 ${f(cx + dx)} ${f(cy + dy)}`;
+  };
+  const COMETS = [[405, 405, 350, 118, -14, 6, 0, ''], [405, 405, 350, 118, -14, 6, -3, 's'], [400, 420, 300, 95, -22, 8.5, -1, 's'], [410, 390, 330, 150, 12, 10, -5, '']]
+    .map(([cx, cy, rx, ry, deg, dur, del, cls]) => `<i class="gt-comet ${cls}" style="offset-path: path('${ellipsePath(cx, cy, rx, ry, deg)}'); --dur:${dur}s; --del:${del}s"></i>`).join('');
+  function fitOrbits() { const art = root.querySelector('.gt-art'); const orb = root.querySelector('.gt-orb'); if (art && orb) orb.style.transform = `scale(${(art.clientWidth / 800).toFixed(4)})`; }
+  window.addEventListener('resize', fitOrbits);
   function paintSplash() {
     view = { name: 'splash' };
     const x = TX[lang];
@@ -143,15 +160,14 @@ html.gate-on, html.gate-on body { overflow: hidden; }
       <div class="gt-splash" data-g="tap">
         <div class="gt-art">
           <i class="gt-glow"></i>
-          <svg class="gt-orbits" viewBox="0 0 800 1421" preserveAspectRatio="none" aria-hidden="true">
-            ${ORBITS}
-          </svg>
+          <div class="gt-orb" aria-hidden="true">${COMETS}</div>
           <div class="gt-stars" aria-hidden="true">${STARS}</div>
-          <h1 class="gt-name">Learning Local</h1>
+          <h1 class="gt-name" aria-label="Learning Local"><b>Learning</b><span>Local</span></h1>
           <i class="gt-bar"></i>
         </div>
         <div class="gt-links"><div><a data-g="doc" data-doc="privacy">${esc(x.privacy)}</a><a data-g="doc" data-doc="terms">${esc(x.terms)}</a></div><small>${esc(x.tap)}</small></div>
       </div>`;
+    fitOrbits();
   }
 
   // ---- screens 2 and 3: the legal texts
@@ -191,7 +207,7 @@ html.gate-on, html.gate-on body { overflow: hidden; }
       </div>`;
     const doc = root.querySelector('#gt-doc'); const foot = root.querySelector('#gt-foot');
     let ok = true;
-    try { const el = await loadDoc(name); if (view.doc !== name) return; doc.innerHTML = langHtml(el); } catch { ok = false; }
+    try { const el = await loadDoc(name); if (view.doc !== name) return; doc.innerHTML = (name === 'terms' ? `<div class="gt-intro"><h2>${esc(x.introTitle)}</h2><ul>${x.intro.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p>${esc(x.introEnd)}</p></div>` : '') + langHtml(el); } catch { ok = false; }
     if (view.doc !== name || closed) return;
     if (!ok) {
       doc.innerHTML = `<p class="gt-load">${esc(x.fail)}</p>`;
@@ -239,4 +255,5 @@ html.gate-on, html.gate-on body { overflow: hidden; }
 
   paintSplash();
   timer = setTimeout(advance, SPLASH_MS);
+  setTimeout(() => { if (!closed && view.name === 'splash') advance(); }, SPLASH_MS + 15000); // safety net: the welcome page can never stay stuck
 })();
