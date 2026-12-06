@@ -229,7 +229,7 @@ async function main() {
     const html = pub('index.html');
     assert.ok(html.indexOf('/guide.js') > 0 && html.indexOf('/welcome.js') > html.indexOf('/guide.js') && html.indexOf('/welcome.js') < html.indexOf('/app.js'));
     const w = pub('welcome.js'); const css = pub('styles.css');
-    assert.match(w, /navigator\.webdriver/); assert.match(w, /sessionStorage/); assert.match(w, /\/api\/consent/); assert.match(w, /gt-drop/); assert.match(w, /gt-slide/);
+    assert.match(w, /navigator\.webdriver/); assert.match(w, /sessionStorage/); assert.match(w, /\/api\/consent/); assert.match(w, /gt-run/); assert.match(w, /welcome-bg\.jpg/); assert.equal(/data-doc="privacy"[^`]*flow/.test(w), false); assert.match(w, /gt-slide/);
     assert.match(w, /data-doc="privacy"/); assert.match(w, /data-doc="terms"/); assert.equal(/href="#\/guide"/.test(w), false, 'the welcome page only links to the legal texts');
     assert.match(w, /scrollTop/); assert.match(w, /disabled/); // the accept button stays disabled until the end of the text and the box is ticked
     const en = w.split('    en: {')[1].split('    fr: {')[0]; const fr = w.split('    fr: {')[1].split('  };')[0];

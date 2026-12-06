@@ -1,13 +1,13 @@
 'use strict';
 // Welcome + legal gate (v44).
-// 1) A calm welcome page: the logo falls like a drop of water, the name slides in from the right, two small links to the legal texts.
-// 2) Unless the person already accepted the current version of the texts, they must read the privacy policy, then the terms of use
-//    (scroll to the end of each), tick the box and accept before the app is reachable.
+// 1) A calm welcome page: the name slides in from the right, golden lights run along the orbits of the logo, two small links to the legal texts.
+// 2) Unless the person already accepted the current version of the terms, they must read the terms of use (scroll to the end), tick the box
+//    and accept before the app is reachable. The privacy policy is only linked (welcome page, account page), not imposed.
 // The acceptance is kept on the phone (ll_legal) and sent to the server once the person is signed in (POST /api/consent).
 // Skipped for automated browsers (navigator.webdriver) unless the address has ?splash=1.
 (() => {
-  const VERSION = '2026-12-06'; // change this date when the legal texts change: everybody is asked again
-  const SPLASH_MS = 5200;
+  const VERSION = '2026-12-07'; // change this date when the legal texts change: everybody is asked again
+  const SPLASH_MS = 10000;
   const KEY = 'll_legal';
   const rd = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const wr = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
@@ -38,14 +38,14 @@
     en: {
       privacy: 'Privacy policy', terms: 'Terms of use', step: (n) => `Step ${n} of 2`, back: 'Back', cont: 'Continue',
       hint: 'Scroll to the end of the text to continue.', ready: 'You can continue.',
-      check: 'I have read and I accept the privacy policy and the terms of use.', accept: 'Accept and enter', loading: 'Loading...',
+      check: 'I have read and I accept the terms of use.', accept: 'Accept and enter', loading: 'Loading...',
       fail: 'The text could not be loaded. Check your connection, then try again.', retry: 'Try again', lang: 'EN | FR',
       tap: 'Tap to continue',
     },
     fr: {
       privacy: 'Politique de confidentialité', terms: "Conditions d'utilisation", step: (n) => `Étape ${n} sur 2`, back: 'Retour', cont: 'Continuer',
       hint: 'Faites défiler jusqu\'à la fin du texte pour continuer.', ready: 'Vous pouvez continuer.',
-      check: "J'ai lu et j'accepte la politique de confidentialité et les conditions d'utilisation.", accept: 'Accepter et entrer', loading: 'Chargement...',
+      check: "J'ai lu et j'accepte les conditions d'utilisation.", accept: 'Accepter et entrer', loading: 'Chargement...',
       fail: 'Le texte n\'a pas pu être chargé. Vérifiez votre connexion, puis réessayez.', retry: 'Réessayer', lang: 'FR | EN',
       tap: 'Touchez pour continuer',
     },
@@ -59,25 +59,30 @@ html.gate-on, html.gate-on body { overflow: hidden; }
   background: radial-gradient(120% 80% at 50% 38%, #0b3a8f 0%, #06245f 55%, #04163d 100%); transition: opacity .6s ease, transform .6s ease; }
 #gate.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
 .gt-lang { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 3; border: 1.5px solid #f6be43; background: rgba(6,36,95,.5); color: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
-.gt-splash { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; position: relative; overflow: hidden; }
-.gt-stage { position: relative; display: flex; flex-direction: column; align-items: center; }
-.gt-logo { position: relative; z-index: 1; width: 104px; height: 104px; object-fit: contain; background: #fff; padding: 8px; box-sizing: border-box; border-radius: 26px; box-shadow: 0 10px 40px rgba(0,0,0,.35); animation: gt-drop 1.25s cubic-bezier(.3,.1,.3,1) .15s both; }
-@keyframes gt-drop {
-  0% { transform: translateY(-62vh) scale(.5, 1.25); opacity: 0; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
-  12% { opacity: 1; }
-  58% { transform: translateY(0) scale(.92, 1.12); border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%; }
-  68% { transform: translateY(0) scale(1.18, .8); border-radius: 26px; }
-  82% { transform: translateY(-9px) scale(.97, 1.05); }
-  100% { transform: none; border-radius: 26px; }
-}
-.gt-ring { position: absolute; left: 50%; top: 52px; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; border: 2px solid rgba(246,190,67,.85); opacity: 0; animation: gt-ring 2.2s ease-out 1.0s infinite; pointer-events: none; }
-.gt-ring.r2 { animation-delay: 1.5s; }
-@keyframes gt-ring { 0% { transform: scale(.7); opacity: .8; } 100% { transform: scale(3.2); opacity: 0; } }
-.gt-name { margin: 26px 0 0; font-size: clamp(2rem, 9vw, 2.8rem); font-weight: 800; letter-spacing: -.005em; text-shadow: 0 2px 14px rgba(0,0,0,.35); animation: gt-slide 1.9s cubic-bezier(.2,.7,.2,1) 1.15s both; }
+.gt-splash { flex: 1; position: relative; overflow: hidden; }
+.gt-art { position: absolute; bottom: 0; left: 50%; width: min(100vw, calc(100vh * .5629)); aspect-ratio: 800 / 1421; container-type: inline-size; background: url(/img/welcome-bg.jpg) center / 100% 100% no-repeat; transform: translateX(-50%); animation: gt-appear 1.8s ease-out both; }
+.gt-art::before { content: ''; position: absolute; left: 0; right: 0; top: -40vh; height: calc(40vh + 14cqw); z-index: 0; pointer-events: none; background: linear-gradient(180deg, #06245f, #06245f calc(100% - 15cqw), rgba(6,36,95,0)); }
+@keyframes gt-appear { from { opacity: 0; transform: translateX(-50%) scale(.93); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+.gt-art > * { position: absolute; margin: 0; }
+.gt-glow { left: 23%; top: 13%; width: 54%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(150,220,255,.55), transparent 68%); mix-blend-mode: screen; pointer-events: none; opacity: 0; animation: gt-bloom 2s ease-out .3s both, gt-pulse 4.5s ease-in-out 2.3s infinite; }
+@keyframes gt-bloom { 0% { opacity: 0; transform: scale(.3); } 50% { opacity: 1; } 100% { opacity: .35; transform: scale(1.05); } }
+@keyframes gt-pulse { 0%, 100% { opacity: .18; transform: scale(1); } 50% { opacity: .6; transform: scale(1.06); } }
+.gt-orbits { inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.gt-orbits ellipse { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.gt-orbits .base { stroke: rgba(255,214,120,.22); stroke-width: 1.2; animation: gt-base 4s ease-in-out infinite; }
+.gt-orbits .comet { stroke: #ffe39a; stroke-width: 3.2; stroke-dasharray: 16 84; filter: drop-shadow(0 0 6px #f6be43) drop-shadow(0 0 12px rgba(246,190,67,.9)); animation: gt-run 6s linear infinite; }
+.gt-orbits .comet.b { stroke-width: 2.2; stroke-dasharray: 10 90; animation-duration: 8.5s; animation-direction: reverse; }
+.gt-orbits .comet.c { stroke-width: 2; stroke-dasharray: 12 88; animation-duration: 10s; }
+@keyframes gt-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+@keyframes gt-base { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.gt-stars { inset: 0; pointer-events: none; }
+.gt-stars i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #ffd978; box-shadow: 0 0 10px 3px rgba(255,217,120,.8); opacity: 0; animation: gt-tw var(--t) ease-in-out var(--d) infinite; }
+@keyframes gt-tw { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } }
+.gt-name { left: 0; right: 0; top: 45.6%; font-size: 11.1cqw; line-height: 1.1; font-weight: 800; letter-spacing: -.005em; text-shadow: 0 .6cqw 3cqw rgba(6,36,95,.5); animation: gt-slide 2.4s cubic-bezier(.2,.7,.2,1) 1.6s both; }
 @keyframes gt-slide { from { transform: translateX(70vw); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
-.gt-bar { width: 140px; height: 3px; margin: 14px auto 0; border-radius: 3px; background: linear-gradient(90deg, transparent, #f6be43 30%, #ffe9a8 50%, #f6be43 70%, transparent); box-shadow: 0 0 12px rgba(246,190,67,.8); transform-origin: center; animation: gt-line 1s ease 2.6s both; }
+.gt-bar { left: 13.8%; width: 72.4%; top: 54%; height: .35cqw; background: linear-gradient(90deg, transparent, #f6be43 30%, #ffe9a8 50%, #f6be43 70%, transparent); box-shadow: 0 0 2cqw rgba(246,190,67,.9); transform-origin: center; animation: gt-line 1.2s ease 3.8s both; }
 @keyframes gt-line { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
-.gt-links { position: absolute; left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px; animation: gt-fade .8s ease 2.9s both; }
+.gt-links { position: absolute; text-shadow: 0 1px 8px rgba(4,22,61,.9); left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px; animation: gt-fade .8s ease 4.2s both; z-index: 2; }
 .gt-links > div { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
 .gt-links a { color: #c9dcff; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; font-family: inherit; padding: 4px; }
 .gt-links small { color: rgba(201,220,255,.6); font-size: .75rem; }
@@ -99,7 +104,7 @@ html.gate-on, html.gate-on body { overflow: hidden; }
 .gt-btn.ghost { flex: 0 0 auto; background: #e8f0fc; color: #06245f; font-weight: 700; }
 .gt-btn:disabled { opacity: .4; cursor: not-allowed; }
 .gt-load { padding: 40px 20px; text-align: center; color: #4a6283; }
-@media (prefers-reduced-motion: reduce) { #gate *, #gate { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } .gt-ring { display: none; } }
+@media (prefers-reduced-motion: reduce) { #gate *, #gate { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } .gt-stars { display: none; } }
 `;
   document.head.appendChild(css);
 
@@ -108,7 +113,7 @@ html.gate-on, html.gate-on body { overflow: hidden; }
   document.body.appendChild(root);
   document.documentElement.classList.add('gate-on');
 
-  let closed = false; let timer = 0; let view = { name: 'splash' }; let readyAt = Date.now() + 1500;
+  let closed = false; let timer = 0; let view = { name: 'splash' }; let readyAt = Date.now() + 3000;
   const cache = {}; // parsed legal pages: { privacy: Element, terms: Element }
 
   function finish() {
@@ -123,19 +128,25 @@ html.gate-on, html.gate-on body { overflow: hidden; }
   }
   function advance() {
     clearTimeout(timer);
-    if (getAcc()) finish(); else showDoc('privacy', 'flow');
+    if (getAcc()) finish(); else showDoc('terms', 'flow');
   }
 
-  // ---- screen 1: welcome
+  // ---- screen 1: welcome. The owner's artwork (globe, robot, golden orbits) stays; golden lights run along its orbits and sparkle around it.
+  const STARS = Array.from({ length: 26 }, () => `<i style="left:${(6 + Math.random() * 88).toFixed(1)}%;top:${(7 + Math.random() * 38).toFixed(1)}%;--s:${(2 + Math.random() * 3).toFixed(1)}px;--t:${(2 + Math.random() * 3).toFixed(1)}s;--d:${(Math.random() * 4).toFixed(1)}s"></i>`).join('');
+  const ORB = (cx, cy, rx, ry, rot) => `transform="rotate(${rot} ${cx} ${cy})" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
+  const ORBITS = [[405, 405, 350, 118, -14], [400, 420, 300, 95, -22], [410, 390, 330, 150, 12]].map((o, i) => `<ellipse class="base" ${ORB(...o)}/><ellipse class="comet${i === 1 ? ' b' : i === 2 ? ' c' : ''}" pathLength="100" ${ORB(...o)}/>`).join('');
   function paintSplash() {
     view = { name: 'splash' };
     const x = TX[lang];
     root.innerHTML = `
       <button class="gt-lang" data-g="lang" aria-label="Language">${x.lang}</button>
       <div class="gt-splash" data-g="tap">
-        <div class="gt-stage">
-          <i class="gt-ring"></i><i class="gt-ring r2"></i>
-          <img class="gt-logo" src="/img/logo-mark.png" alt="" width="104" height="104">
+        <div class="gt-art">
+          <i class="gt-glow"></i>
+          <svg class="gt-orbits" viewBox="0 0 800 1421" preserveAspectRatio="none" aria-hidden="true">
+            ${ORBITS}
+          </svg>
+          <div class="gt-stars" aria-hidden="true">${STARS}</div>
           <h1 class="gt-name">Learning Local</h1>
           <i class="gt-bar"></i>
         </div>
@@ -170,7 +181,7 @@ html.gate-on, html.gate-on body { overflow: hidden; }
     view = { name: 'doc', doc: name, mode };
     const x = TX[lang];
     const last = name === 'terms';
-    const stepLine = mode === 'flow' ? `<small>${esc(x.step(last ? 2 : 1))}</small>` : '';
+    const stepLine = '';
     root.innerHTML = `
       <button class="gt-lang" data-g="lang" aria-label="Language">${x.lang}</button>
       <div class="gt-read">
@@ -184,13 +195,13 @@ html.gate-on, html.gate-on body { overflow: hidden; }
     if (view.doc !== name || closed) return;
     if (!ok) {
       doc.innerHTML = `<p class="gt-load">${esc(x.fail)}</p>`;
-      foot.innerHTML = `<div class="gt-row">${mode === 'view' || name === 'terms' ? `<button class="gt-btn ghost" data-g="back">${esc(x.back)}</button>` : ''}<button class="gt-btn" data-g="retry">${esc(x.retry)}</button></div>`;
+      foot.innerHTML = `<div class="gt-row">${mode === 'view' ? `<button class="gt-btn ghost" data-g="back">${esc(x.back)}</button>` : ''}<button class="gt-btn" data-g="retry">${esc(x.retry)}</button></div>`;
       return;
     }
     const canAccept = mode === 'flow' && last;
     foot.innerHTML = `<div class="gt-prog"><i id="gt-p"></i></div><p class="gt-hint" id="gt-h">${esc(x.hint)}</p>
       ${canAccept ? `<label class="gt-check"><input type="checkbox" id="gt-c" disabled><span>${esc(x.check)}</span></label>` : ''}
-      <div class="gt-row">${mode === 'view' || last ? `<button class="gt-btn ghost" data-g="back">${esc(x.back)}</button>` : ''}<button class="gt-btn" id="gt-go" data-g="${mode === 'view' ? 'back' : last ? 'accept' : 'next'}" disabled>${esc(mode === 'view' ? x.back : last ? x.accept : x.cont)}</button></div>`;
+      <div class="gt-row">${mode === 'view' ? `<button class="gt-btn ghost" data-g="back">${esc(x.back)}</button>` : ''}<button class="gt-btn" id="gt-go" data-g="${mode === 'view' ? 'back' : last ? 'accept' : 'next'}" disabled>${esc(mode === 'view' ? x.back : last ? x.accept : x.cont)}</button></div>`;
     const bar = foot.querySelector('#gt-p'); const hint = foot.querySelector('#gt-h'); const go = foot.querySelector('#gt-go'); const chk = foot.querySelector('#gt-c');
     let atEnd = false;
     const refresh = () => {
@@ -218,7 +229,7 @@ html.gate-on, html.gate-on body { overflow: hidden; }
     if (g === 'tap') { if (Date.now() >= readyAt) advance(); return; }
     if (g === 'doc') { ev.stopPropagation(); clearTimeout(timer); showDoc(b.dataset.doc, 'view'); return; }
     if (g === 'back') {
-      if (view.mode === 'view') { paintSplash(); readyAt = Date.now() + 400; clearTimeout(timer); timer = setTimeout(advance, 2500); } else showDoc('privacy', 'flow');
+      if (view.mode === 'view') { paintSplash(); readyAt = Date.now() + 400; clearTimeout(timer); timer = setTimeout(advance, 2500); } else showDoc('terms', 'flow');
       return;
     }
     if (g === 'next') { showDoc('terms', 'flow'); return; }
