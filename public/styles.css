@@ -694,3 +694,8 @@ html[lang="en"] .tag-fr, html:not([lang="en"]) .tag-en { display: none; }
 .top, .top .chip, .tabs, .card, .course-row, .ac-sec, .hero-dots, .hero .btn.alt, .gd-steps li, .ac-tabs, .ac-stage, .ac-board, .ac-tray { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .hero-dots { background: rgba(6,36,95,.72); }
 .card, .course-row { background: #fff; }
+/* v32b: light, see-through bottom bar */
+.tabs { background: rgba(255,255,255,.95) !important; border-top: 1.5px solid rgba(246,190,67,.9) !important; box-shadow: 0 -6px 20px rgba(6,36,95,.12) !important; }
+.tabs a { color: #4a5b82; }
+.tabs a.active { color: #0756c9; }
+.tabs a.active svg { background: rgba(246,190,67,.28); box-shadow: 0 0 0 1.5px #f6be43; color: #06245f; }

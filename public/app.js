@@ -383,6 +383,7 @@
         <div><b>${esc(plans.length || 3)}</b><span>${esc(tt('stat_plans'))}</span></div>
       </section>
       ${popularSection(domains, tt)}
+      <section class="ban"><img src="/img/trophy.png" alt="" width="100" height="62" loading="lazy"><p>${esc(tt('ban_a'))}<br><em>${esc(tt('ban_b'))}</em></p></section>
       <section id="plans" class="home-sec">
         <h2>${esc(tt('plans_title'))}</h2><p class="muted">${esc(tt('plans_sub'))}</p>
         <div class="home-plans">${plans.map((p, i) => `<article class="plan-card plan-${esc(p.id)}">
@@ -397,7 +398,6 @@
         <h2>${esc(tt('how_title'))}</h2>
         <div class="home-steps">${[1, 2, 3, 4].map((n) => `<div class="hstep"><div class="n">${n}</div><div><b>${esc(tt('how' + n + '_t'))}</b><p class="muted">${esc(tt('how' + n + '_d'))}</p></div></div>`).join('')}</div>
       </section>
-      <section class="ban"><img src="/img/trophy.png" alt="" width="100" height="62" loading="lazy"><p>${esc(tt('ban_a'))}<br><em>${esc(tt('ban_b'))}</em></p></section>
       <section class="home-sec">
         <h2>${esc(tt('modules_title'))}</h2><p class="muted">${esc(tt('modules_sub'))}</p>
         <div class="home-modules">${domains.map((d) => window.LLAcademy ? window.LLAcademy.moduleCard(d) : '').join('')}</div>
