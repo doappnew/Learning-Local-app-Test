@@ -267,6 +267,7 @@ function createGeminiClient({ apiKey, apiKeys, model, fallbackModels = [], ttsMo
           working = m; return text;
         } catch (e) {
           lastErr = e;
+          console.error(`academy ai attempt model=${m} status=${e.status || '-'} name=${e.name || '-'} ms=${Date.now() - t0}`); // no key, no text
           // A missing model, a quota error, a server error or a slow answer (no status) moves on to the next model.
           if (e.status && ![404, 429, 500, 502, 503, 504].includes(e.status)) throw e;
         }
