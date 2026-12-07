@@ -56,7 +56,7 @@
       c_objectives: 'Learning objectives', c_o1: 'Understand and practise the topics of the outline, one unit at a time.', c_o2: 'Check each unit with a quiz and explained corrections.', c_o3: 'Progress at your own pace with a virtual teacher who adapts to your level.',
       c_prereq: 'Prerequisites', c_pre_beginner: 'None: you can start from zero.', c_pre_intermediate: 'The basics of this field (beginner level).', c_pre_advanced: 'A good intermediate level in this field.',
       c_skills: 'Skills you will work on', c_assess: 'Exercises and assessment', c_assess_d: 'Practice with the teacher in every unit, then a 5-question quiz. A unit is validated at 70% or more.',
-      c_program: 'Detailed programme', c_pace: 'Your pace by plan', c_per_week: 'units per week', pay_busy: 'A payment is already in progress. Please wait a few seconds.', pay_stuck: 'The payment window did not open. Open this app in Pi Browser, sign in again, then retry.',
+      c_program: 'Detailed programme', c_pace: 'Your pace by plan', c_per_week: 'units per week', pay_busy: 'A payment is already in progress. Please wait a few seconds.', pay_opening: 'Opening payment…', pay_retry: 'The payment did not open. Tap again to retry.', pay_stuck: 'The payment window did not open. Open this app in Pi Browser, sign in again, then retry.',
       stop_audio: 'Stop', no_audio: 'Audio is unavailable right now: this phone has no voice and the server voice did not answer. Try again in a moment.',
       virtual_teacher: 'virtual teacher',
       loading_err: 'Could not load this page.', retry: 'Retry', mastered: 'mastered', unit: 'Unit', home_card_t: 'Learning Local Academy',
@@ -118,7 +118,7 @@
       c_objectives: 'Objectifs pédagogiques', c_o1: 'Comprendre et pratiquer les thèmes du programme, une unité à la fois.', c_o2: 'Valider chaque unité par un quiz avec corrections expliquées.', c_o3: 'Progresser à votre rythme avec un enseignant virtuel qui s\'adapte à votre niveau.',
       c_prereq: 'Prérequis', c_pre_beginner: 'Aucun : vous pouvez partir de zéro.', c_pre_intermediate: 'Les bases de ce domaine (niveau débutant).', c_pre_advanced: 'Un bon niveau intermédiaire dans ce domaine.',
       c_skills: 'Compétences travaillées', c_assess: 'Exercices et évaluation', c_assess_d: 'Pratique avec l\'enseignant dans chaque unité, puis un quiz de 5 questions. Une unité est validée à 70 % ou plus.',
-      c_program: 'Programme détaillé', c_pace: 'Votre rythme selon la formule', c_per_week: 'unités par semaine', pay_busy: 'Un paiement est déjà en cours. Patientez quelques secondes.', pay_stuck: 'La fenêtre de paiement ne s\'est pas ouverte. Ouvrez l\'application dans Pi Browser, reconnectez-vous, puis réessayez.',
+      c_program: 'Programme détaillé', c_pace: 'Votre rythme selon la formule', c_per_week: 'unités par semaine', pay_busy: 'Un paiement est déjà en cours. Patientez quelques secondes.', pay_opening: 'Ouverture du paiement…', pay_retry: 'Le paiement ne s\'est pas ouvert. Touchez à nouveau pour réessayer.', pay_stuck: 'La fenêtre de paiement ne s\'est pas ouverte. Ouvrez l\'application dans Pi Browser, reconnectez-vous, puis réessayez.',
       stop_audio: 'Arrêter', no_audio: 'L\'audio n\'est pas disponible sur ce téléphone pour cette langue. Installez la voix de cette langue dans les réglages du téléphone (synthèse vocale).',
       virtual_teacher: 'enseignant virtuel',
       loading_err: 'Impossible de charger cette page.', retry: 'Réessayer', mastered: 'maîtrisées', unit: 'Unité', home_card_t: 'Académie Learning Local',
@@ -248,6 +248,7 @@
   const planLen = (p) => (p.days <= 14 ? tr('weeks2') : p.days <= 31 ? tr('month1') : tr('months3'));
   function planCards(plans, enrollmentId, aiReady) {
     const off = aiReady === false;
+    if (!off) setTimeout(() => warmUp(enrollmentId, plans), 0);
     return `${off ? `<div class="card"><p class="muted">${esc(tr('err_ai_not_configured'))}</p></div>` : ''}${periodsPicker(enrollmentId)}<div class="ac-plans">${plans.map((p) => `<div class="card ac-plan">
       <div class="lesson-top"><h3>${esc(planName(p))} · ${esc(planLen(p))}</h3><div class="price">${esc(fmtPi(p.price_pi))}</div></div>
       <p class="muted">${esc(tr('one_payment'))} · ${esc(p.daily_cap)} ${esc(tr('per_day'))} · ${esc(tr('about_day'))} ${esc(fmtPi(p.price_pi / p.days))} ${esc(tr('pi_day'))}</p>
@@ -275,6 +276,29 @@
 
   const sdkText = (e) => { const m = e && (typeof e === 'string' ? e : e.message); return m ? String(m).replace(/[\u0000-\u001f]/g, ' ').slice(0, 160) : ''; };
 
+  // ---- Fast payment. The payments permission is asked at sign-in, the pending booking is prepared before the tap,
+  // and the tap itself calls Pi.createPayment with no await before it (the Pi window opens at once).
+  const PREP_TTL = 15 * 60 * 1000; // an unused pending booking is dropped by the server after 30 minutes
+  const prepared = new Map();
+  const prepKey = (eid, pid) => `${eid}|${pid}`;
+  function prepareSub(enrollmentId, planId) {
+    const k = prepKey(enrollmentId, planId); const cur = prepared.get(k);
+    if (cur && Date.now() - cur.at < PREP_TTL) return cur.p;
+    const entry = { at: Date.now(), sub: null };
+    entry.p = C.api(`/academy/enrollments/${encodeURIComponent(enrollmentId)}/subscribe`, { method: 'POST', body: { planId } })
+      .then((r) => { entry.sub = r.subscription; return entry.sub; })
+      .catch((e) => { if (prepared.get(k) === entry) prepared.delete(k); throw e; });
+    prepared.set(k, entry); return entry.p;
+  }
+  function warmUp(enrollmentId, plans) { // quiet, in the background, one plan after the other
+    if (!C.state.user || !C.isPiBrowser() || !C.initPi()) return;
+    (async () => {
+      try { await ensurePayAuth(); } catch { return; }
+      for (const pl of plans) { try { await prepareSub(enrollmentId, pl.id); } catch { return; } }
+    })();
+  }
+  const takePrepared = (eid, pid) => { const k = prepKey(eid, pid); const e = prepared.get(k); if (e && e.sub && Date.now() - e.at < PREP_TTL) { prepared.delete(k); return e.sub; } return null; };
+
   async function buyPlan(enrollmentId, planId, btn) {
     if (!C.state.user) { C.toast(tr('sign_in_needed'), true); return; }
     if (!C.isPiBrowser() || !C.initPi()) { C.toast(tr('open_in_pi'), true); return; }
@@ -283,30 +307,34 @@
     const pick = document.querySelector(`.ac-pick[data-eid="${enrollmentId}"]`);
     if (pick) { let tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* keep */ } try { localStorage.setItem(SLOT_KEY(enrollmentId), JSON.stringify({ slots: readTimes(pick), tz })); } catch { /* storage unavailable */ } }
     C.state.paying = true;
-    if (btn) btn.disabled = true;
-    const free = () => { C.state.paying = false; if (btn) btn.disabled = false; };
-    // 1. Permission first. No subscription row is created unless this succeeds.
-    // Pi may never answer (network paused, stale session): stop waiting after 30 s so the button is never stuck.
-    try {
-      await Promise.race([ensurePayAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('pay_auth_timeout'), { code: 'pay_auth_timeout' })), 30000))]);
-    } catch (e) { payAuthed = false; free(); C.toast(tr(e && e.code === 'pay_auth_mismatch' ? 'pay_auth_mismatch' : e && e.code === 'pay_auth_timeout' ? 'pay_stuck' : 'pay_auth_failed'), true); return; }
-    // 2. Only now create the pending subscription.
-    let sub;
-    try { sub = (await C.api(`/academy/enrollments/${encodeURIComponent(enrollmentId)}/subscribe`, { method: 'POST', body: { planId } })).subscription; } catch (e) { free(); C.toast(errMsg(e), true); return; }
-    // If Pi never answers (stale session), free the button after a while instead of leaving it grey forever.
+    const label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = tr('pay_opening'); }
+    const restore = () => { if (btn && btn.isConnected !== false) { btn.disabled = false; btn.textContent = label; } };
+    const free = () => { C.state.paying = false; restore(); };
+    // fast path: permission already given and booking already prepared -> nothing to wait for
+    let sub = payAuthed ? takePrepared(enrollmentId, planId) : null;
+    if (!sub) {
+      // slow path (first tap before the background preparation finished)
+      try { await Promise.race([ensurePayAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('pay_auth_timeout'), { code: 'pay_auth_timeout' })), 10000))]); }
+      catch (e) { payAuthed = false; free(); C.toast(tr(e && e.code === 'pay_auth_mismatch' ? 'pay_auth_mismatch' : e && e.code === 'pay_auth_timeout' ? 'pay_retry' : 'pay_auth_failed'), true); return; }
+      try { await prepareSub(enrollmentId, planId); sub = takePrepared(enrollmentId, planId); } catch (e) { free(); C.toast(errMsg(e), true); return; }
+      if (!sub) { free(); C.toast(tr('pay_error'), true); return; }
+    }
+    // safety net: if Pi has not taken over after 5 s, free the button and let the person retry
     let progressed = false;
-    const watchdog = setTimeout(() => { if (!progressed && C.state.paying) { payAuthed = false; free(); C.toast(tr('pay_stuck'), true); C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); } }, 45000);
+    const watchdog = setTimeout(() => { if (!progressed && C.state.paying) { payAuthed = false; free(); C.toast(tr('pay_retry'), true); C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); } }, 5000);
     const release = () => { clearTimeout(watchdog); free(); C.api('/academy/payments/abandon', { method: 'POST', body: { subscriptionId: sub.id } }).catch(() => {}); };
     window.Pi.createPayment({
       amount: Number(sub.price_pi), memo: 'Learning Local Academy: course subscription', metadata: { subscriptionId: sub.id },
     }, {
-      onReadyForServerApproval: (paymentId) => { progressed = true; return C.api('/academy/payments/approve', { method: 'POST', body: { paymentId, subscriptionId: sub.id } }).catch((e) => { C.toast(errMsg(e), true); }); },
+      onReadyForServerApproval: (paymentId) => { progressed = true; clearTimeout(watchdog); return C.api('/academy/payments/approve', { method: 'POST', body: { paymentId, subscriptionId: sub.id } }).catch((e) => { C.toast(errMsg(e), true); }); },
       onReadyForServerCompletion: (paymentId, txid) => C.api('/academy/payments/complete', { method: 'POST', body: { paymentId, txid } })
-        .then(async () => { clearTimeout(watchdog); C.state.paying = false; await applyPendingSlots(enrollmentId); C.toast(tr('paid_sub')); C.refresh(); })
+        .then(async () => { clearTimeout(watchdog); C.state.paying = false; restore(); await applyPendingSlots(enrollmentId); C.toast(tr('paid_sub')); C.refresh(); })
         .catch((e) => { clearTimeout(watchdog); free(); C.toast(errMsg(e), true); }),
       onCancel: () => { console.error('Pi payment cancelled'); release(); C.toast(tr('pay_cancelled')); },
       onError: (error) => { const m = sdkText(error); console.error('Pi payment error:', m || 'unknown'); payAuthed = false; release(); C.toast(m ? `${tr('pay_sdk_error')}: ${m}` : tr('pay_error'), true); },
     });
+    setTimeout(restore, 1500); // the button is clickable again at once; a second tap is stopped by state.paying, not by a frozen button
   }
 
   // ---------------------------------------------------------------- Pages
@@ -1034,5 +1062,5 @@
     return `<a class="card ac-promo" href="#/academy"><div class="ic">🎓</div><div><h3>${esc(tr('home_card_t'))}</h3><p class="muted">${esc(tr('home_card_d'))}</p></div><span class="btn small alt">${esc(tr('explore'))}</span></a>`;
   }
 
-  window.LLAcademy = { _pay: { buyPlan, ensurePayAuth, resetPayAuth: () => { payAuthed = false; } }, init, routes, homeCard, moduleCard, resetCache: () => { cache = { catalog: null }; }, setCatalog: (cat) => { cache.catalog = cat; }, tr: (k) => (C ? tr(k) : k) };
+  window.LLAcademy = { _pay: { buyPlan, ensurePayAuth, resetPayAuth: () => { payAuthed = false; }, setPayAuthed: () => { payAuthed = true; }, prepareSub }, init, routes, homeCard, moduleCard, resetCache: () => { cache = { catalog: null }; }, setCatalog: (cat) => { cache.catalog = cat; }, tr: (k) => (C ? tr(k) : k) };
 })();

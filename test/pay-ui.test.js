@@ -69,5 +69,20 @@ function setup({ authenticate, createPayment, username = 'Learner' }) {
     assert.equal(env.log.filter((l) => l.startsWith('authenticate')).length, 1);
   });
 
+  await t('pay UI: fast path - permission already given and booking prepared => createPayment is called at once, no authenticate, no await', async () => {
+    const env = setup({ authenticate: async () => ({ accessToken: 'x', user: { username: 'Learner' } }), createPayment() {} });
+    env.pay.setPayAuthed();
+    await env.pay.prepareSub('enr-1', 'steady');
+    const before = env.log.length;
+    const btn = { disabled: false, textContent: 'Pay' };
+    const p = env.pay.buyPlan('enr-1', 'steady', btn); // NOT awaited: everything up to createPayment must already have run
+    assert.equal(env.log.slice(before).includes('createPayment'), true);
+    assert.equal(env.log.filter((l) => l.startsWith('authenticate')).length, 0);
+    assert.equal(env.state.paying, true); // a second tap is stopped by the flag
+    await env.pay.buyPlan('enr-1', 'steady', btn);
+    assert.equal(env.toasts.length, 1); // 'payment already in progress'
+    await p;
+  });
+
   console.log(`${passed} pay UI test groups passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

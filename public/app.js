@@ -197,9 +197,10 @@
     if (!isPiBrowser() || !initPi()) { toast(t('open_in_pi'), true); return false; }
     const btn = $('#auth-btn'); btn.disabled = true; btn.textContent = t('signing_in');
     try {
-      const auth = await window.Pi.authenticate(['username'], onIncompletePaymentFound); // the payments permission is requested at payment time (academy.js)
+      const auth = await window.Pi.authenticate(['username', 'payments'], onIncompletePaymentFound); // the payments permission is asked once, here, so a tap on Pay never waits for it
       const r = await api('/auth', { method: 'POST', body: { accessToken: auth.accessToken } });
       state.token = r.token; state.user = r.user; store.set('ll_token', r.token);
+      try { window.LLAcademy && window.LLAcademy._pay && window.LLAcademy._pay.setPayAuthed(); } catch { /* the payment screen asks again if needed */ }
       try { state.user = await api('/me'); } catch { /* keep basic user */ }
       if (state.pendingIncomplete) {
         const p = state.pendingIncomplete; state.pendingIncomplete = null;
@@ -528,3 +529,5 @@
     if (c && c.network) state.network = c.network;
   }).catch(() => {}).finally(() => { restoreSession().finally(route); });
 })();
+// wake a sleeping server at once (free hosting), so the first payment never meets a cold start
+try { fetch('/api/health', { cache: 'no-store' }).catch(() => {}); } catch { /* ignore */ }
