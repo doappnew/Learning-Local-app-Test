@@ -56,7 +56,7 @@
       c_objectives: 'Learning objectives', c_o1: 'Understand and practise the topics of the outline, one unit at a time.', c_o2: 'Check each unit with a quiz and explained corrections.', c_o3: 'Progress at your own pace with a virtual teacher who adapts to your level.',
       c_prereq: 'Prerequisites', c_pre_beginner: 'None: you can start from zero.', c_pre_intermediate: 'The basics of this field (beginner level).', c_pre_advanced: 'A good intermediate level in this field.',
       c_skills: 'Skills you will work on', c_assess: 'Exercises and assessment', c_assess_d: 'Practice with the teacher in every unit, then a 5-question quiz. A unit is validated at 70% or more.',
-      c_program: 'Detailed programme', c_pace: 'Your pace by plan', c_per_week: 'units per week', pay_stuck: 'The payment window did not open. Open this app in Pi Browser, sign in again, then retry.',
+      c_program: 'Detailed programme', c_pace: 'Your pace by plan', c_per_week: 'units per week', pay_busy: 'A payment is already in progress. Please wait a few seconds.', pay_stuck: 'The payment window did not open. Open this app in Pi Browser, sign in again, then retry.',
       stop_audio: 'Stop', no_audio: 'Audio is unavailable right now: this phone has no voice and the server voice did not answer. Try again in a moment.',
       virtual_teacher: 'virtual teacher',
       loading_err: 'Could not load this page.', retry: 'Retry', mastered: 'mastered', unit: 'Unit', home_card_t: 'Learning Local Academy',
@@ -118,7 +118,7 @@
       c_objectives: 'Objectifs pédagogiques', c_o1: 'Comprendre et pratiquer les thèmes du programme, une unité à la fois.', c_o2: 'Valider chaque unité par un quiz avec corrections expliquées.', c_o3: 'Progresser à votre rythme avec un enseignant virtuel qui s\'adapte à votre niveau.',
       c_prereq: 'Prérequis', c_pre_beginner: 'Aucun : vous pouvez partir de zéro.', c_pre_intermediate: 'Les bases de ce domaine (niveau débutant).', c_pre_advanced: 'Un bon niveau intermédiaire dans ce domaine.',
       c_skills: 'Compétences travaillées', c_assess: 'Exercices et évaluation', c_assess_d: 'Pratique avec l\'enseignant dans chaque unité, puis un quiz de 5 questions. Une unité est validée à 70 % ou plus.',
-      c_program: 'Programme détaillé', c_pace: 'Votre rythme selon la formule', c_per_week: 'unités par semaine', pay_stuck: 'La fenêtre de paiement ne s\'est pas ouverte. Ouvrez l\'application dans Pi Browser, reconnectez-vous, puis réessayez.',
+      c_program: 'Programme détaillé', c_pace: 'Votre rythme selon la formule', c_per_week: 'unités par semaine', pay_busy: 'Un paiement est déjà en cours. Patientez quelques secondes.', pay_stuck: 'La fenêtre de paiement ne s\'est pas ouverte. Ouvrez l\'application dans Pi Browser, reconnectez-vous, puis réessayez.',
       stop_audio: 'Arrêter', no_audio: 'L\'audio n\'est pas disponible sur ce téléphone pour cette langue. Installez la voix de cette langue dans les réglages du téléphone (synthèse vocale).',
       virtual_teacher: 'enseignant virtuel',
       loading_err: 'Impossible de charger cette page.', retry: 'Réessayer', mastered: 'maîtrisées', unit: 'Unité', home_card_t: 'Académie Learning Local',
@@ -278,7 +278,7 @@
   async function buyPlan(enrollmentId, planId, btn) {
     if (!C.state.user) { C.toast(tr('sign_in_needed'), true); return; }
     if (!C.isPiBrowser() || !C.initPi()) { C.toast(tr('open_in_pi'), true); return; }
-    if (C.state.paying) return;
+    if (C.state.paying) { C.toast(tr('pay_busy'), true); return; }
     // the three daily periods are chosen together with the plan; they are saved once the payment is complete
     const pick = document.querySelector(`.ac-pick[data-eid="${enrollmentId}"]`);
     if (pick) { let tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* keep */ } try { localStorage.setItem(SLOT_KEY(enrollmentId), JSON.stringify({ slots: readTimes(pick), tz })); } catch { /* storage unavailable */ } }
@@ -286,7 +286,10 @@
     if (btn) btn.disabled = true;
     const free = () => { C.state.paying = false; if (btn) btn.disabled = false; };
     // 1. Permission first. No subscription row is created unless this succeeds.
-    try { await ensurePayAuth(); } catch (e) { free(); C.toast(tr(e && e.code === 'pay_auth_mismatch' ? 'pay_auth_mismatch' : 'pay_auth_failed'), true); return; }
+    // Pi may never answer (network paused, stale session): stop waiting after 30 s so the button is never stuck.
+    try {
+      await Promise.race([ensurePayAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('pay_auth_timeout'), { code: 'pay_auth_timeout' })), 30000))]);
+    } catch (e) { payAuthed = false; free(); C.toast(tr(e && e.code === 'pay_auth_mismatch' ? 'pay_auth_mismatch' : e && e.code === 'pay_auth_timeout' ? 'pay_stuck' : 'pay_auth_failed'), true); return; }
     // 2. Only now create the pending subscription.
     let sub;
     try { sub = (await C.api(`/academy/enrollments/${encodeURIComponent(enrollmentId)}/subscribe`, { method: 'POST', body: { planId } })).subscription; } catch (e) { free(); C.toast(errMsg(e), true); return; }
