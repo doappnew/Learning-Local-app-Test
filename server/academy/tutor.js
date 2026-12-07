@@ -280,7 +280,7 @@ function createGeminiClient({ apiKey, apiKeys, model, fallbackModels = [], ttsMo
 // Picks the engine from the environment: AI_PROVIDER=gemini|claude, or whichever key is present (Gemini first).
 function createAiClient(env = process.env, fetchImpl = fetch) {
   const provider = (env.AI_PROVIDER || (env.GEMINI_API_KEY || env.GEMINI_API_KEYS ? 'gemini' : 'claude')).toLowerCase();
-  if (provider === 'gemini') return { provider, client: createGeminiClient({ apiKey: env.GEMINI_API_KEY || '', apiKeys: String(env.GEMINI_API_KEYS || '').split(/[,\s]+/).filter(Boolean).concat(env.GEMINI_API_KEY ? [env.GEMINI_API_KEY] : []), model: env.AI_MODEL || 'gemini-3.5-flash', fallbackModels: ['gemini-3.1-flash-lite', 'gemini-2.5-flash'], ttsModels: env.AI_TTS_MODEL ? [env.AI_TTS_MODEL] : [], fetchImpl }) };
+  if (provider === 'gemini') return { provider, client: createGeminiClient({ apiKey: env.GEMINI_API_KEY || '', apiKeys: String(env.GEMINI_API_KEYS || '').split(/[,\s]+/).filter(Boolean).concat(env.GEMINI_API_KEY ? [env.GEMINI_API_KEY] : []), model: env.AI_MODEL || 'gemini-3.5-flash', fallbackModels: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'], ttsModels: env.AI_TTS_MODEL ? [env.AI_TTS_MODEL] : [], fetchImpl }) };
   return { provider: 'claude', client: createClaudeClient({ apiKey: env.ANTHROPIC_API_KEY || '', model: env.AI_MODEL || 'claude-sonnet-5-5', fetchImpl }) };
 }
 
