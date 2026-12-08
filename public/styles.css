@@ -741,3 +741,6 @@ main, #view { padding-bottom: 76px; }
 .ac-stage.ac-fs .ac-captions { flex: 1; max-height: none; font-size: 1.7rem; line-height: 1.65; }
 .ac-stage.ac-fs .ac-tray { flex: none; }
 body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .top { visibility: hidden; }
+
+.ac-langbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.ac-langbar .chip{min-height:40px}

@@ -22,6 +22,7 @@
       choose_plan: 'Choose my plan', plans_t: 'Choose your plan', plans_sub: 'One payment, paid in full before you start. The same course is spread over the period you choose.',
       plan_intensive: 'Intensive', plan_steady: 'Steady', plan_relaxed: 'Relaxed', weeks2: '2 weeks', month1: '1 month', months3: '3 months',
       per_day: 'messages per day', pay_pi: 'Pay', one_payment: 'one payment', about_day: 'about', pi_day: 'per day',
+      course_lang: 'Course language', lang_changing: 'Changing the course language…', lang_failed: 'Could not change the course language. Try again.',
       sub_until: 'Subscribed until', days_left: 'days left', today_used: 'Messages today', pace_t: 'Your pace', pace_ahead: 'Ahead of schedule', pace_on_track: 'On track', pace_behind: 'A little behind', pace_done: 'Course completed',
       day_of: 'Day', of: 'of', sched_t: 'Daily lesson time', sched_d: 'Pick the hour you are available. You get a reminder every day at that time.', sched_save: 'Save', sched_off: 'Turn off', sched_ok: 'Reminder saved.', sched_next: 'Next reminder',
       today_lesson: 'Start today\'s lesson', today_msg: 'Hello! I am ready for today\'s lesson.', lesson_time: 'It is time for your lesson', open_lesson: 'Open', expired: 'Subscription ended', renew: 'Renew',
@@ -84,6 +85,7 @@
       choose_plan: 'Choisir ma formule', plans_t: 'Choisissez votre formule', plans_sub: 'Un seul paiement, réglé en totalité avant de commencer. Le même cours est étalé sur la durée choisie.',
       plan_intensive: 'Intensif', plan_steady: 'Régulier', plan_relaxed: 'Tranquille', weeks2: '2 semaines', month1: '1 mois', months3: '3 mois',
       per_day: 'messages par jour', pay_pi: 'Payer', one_payment: 'un seul paiement', about_day: 'environ', pi_day: 'par jour',
+      course_lang: 'Langue du cours', lang_changing: 'Changement de la langue du cours…', lang_failed: 'Impossible de changer la langue du cours. Réessayez.',
       sub_until: 'Abonné jusqu\'au', days_left: 'jours restants', today_used: 'Messages aujourd\'hui', pace_t: 'Votre rythme', pace_ahead: 'En avance', pace_on_track: 'Dans les temps', pace_behind: 'Un peu en retard', pace_done: 'Cours terminé',
       day_of: 'Jour', of: 'sur', sched_t: 'Heure de la leçon quotidienne', sched_d: 'Choisissez l\'heure où vous êtes disponible. Vous recevez un rappel chaque jour à cette heure.', sched_save: 'Enregistrer', sched_off: 'Désactiver', sched_ok: 'Rappel enregistré.', sched_next: 'Prochain rappel',
       today_lesson: 'Commencer la leçon du jour', today_msg: 'Bonjour ! Je suis prêt pour la leçon du jour.', lesson_time: 'C\'est l\'heure de votre leçon', open_lesson: 'Ouvrir', expired: 'Abonnement terminé', renew: 'Renouveler',
@@ -435,11 +437,6 @@
       const url = `/academy/enrollments/${encodeURIComponent(id)}${unitParam != null ? '?unit=' + encodeURIComponent(unitParam) : ''}`;
       let d = await C.api(url);
       if (my !== C.state.rid) return;
-      // The teacher, lesson notes and audio use the language chosen in the app: sync it if it changed since enrolment.
-      if (d.enrollment.lang !== C.state.lang) {
-        try { await C.api(`/academy/enrollments/${encodeURIComponent(id)}/lang`, { method: 'POST', body: { lang: C.state.lang } }); d = await C.api(url); } catch { /* keep the previous language */ }
-        if (my !== C.state.rid) return;
-      }
       if (d.subscription && !d.enrollment.sched_slots && await applyPendingSlots(id)) { d = await C.api(url); if (my !== C.state.rid) return; }
       studying = { tab: 'teacher', notes: {}, id, course: d.course, unit: d.unit, recommended: d.recommended_unit, progress: d.progress, messages: d.messages, sub: d.subscription, pace: d.pace, attendance: d.attendance || null, plans: d.plans, enrollment: d.enrollment, costs: d.costs, passPercent: d.pass_percent, busy: false, quiz: null, result: null };
       renderStudy();
@@ -576,6 +573,7 @@
       <section class="ac-room-head"><h2>${esc(lg(s.course.title))}</h2>
         <div class="meta"><span>🎓 ${esc(s.course.teacher || '')} · ${esc(tr('virtual_teacher'))}</span><span>${esc(mastered)}/${esc(s.course.units.length)} ${esc(tr('mastered'))}</span></div>
         <div class="ac-bar"><i style="width:${Math.round((mastered / s.course.units.length) * 100)}%"></i></div></section>
+      <div class="ac-langbar" role="group" aria-label="${esc(tr('course_lang'))}"><span class="muted">🌐 ${esc(tr('course_lang'))}</span>${['en', 'fr'].map((l) => `<button class="chip${s.enrollment.lang === l ? ' on' : ''}" data-action="ac-course-lang" data-lang="${l}" aria-pressed="${s.enrollment.lang === l ? 'true' : 'false'}"${s.busy ? ' disabled' : ''}>${l === 'fr' ? 'Français' : 'English'}</button>`).join('')}</div>
       ${active ? `<p class="ac-slim"><span>🗓️ <b>${esc(left)} ${esc(tr('days_left'))}</b> · ${esc(s.sub.used_today)}/${esc(s.sub.daily_cap)}</span><a href="#/academy/mine">${esc(s.enrollment.sched_slots ? tr('see_periods') : '⚠ ' + tr('set_periods'))}</a></p>`
         : `<div class="card"><h3>${esc(tr('plans_t'))}</h3><p class="muted">${esc(tr('no_credits'))}</p><p class="hint">${esc(tr('plans_sub'))}</p></div>${planCards(s.plans, s.id, s.ai_ready)}`}
       <div class="days ac-units">${s.course.units.map((x) => `<button class="chip${x.index === s.unit ? ' on' : ''}" data-action="ac-unit" data-unit="${x.index}" aria-label="${esc(tr('unit'))} ${esc(x.index + 1)}">${statusOf(s, x.index) === 'mastered' ? '✓ ' : ''}${esc(x.index + 1)}</button>`).join('')}</div>
@@ -1010,6 +1008,16 @@
     a['ac-quiz'] = () => startQuiz();
     a['ac-quick'] = (el) => quick(el.dataset.q);
     a['ac-mic'] = () => toggleMic();
+    a['ac-course-lang'] = async (el) => {
+      if (!studying || studying.busy) return;
+      const lang = el.dataset.lang === 'fr' ? 'fr' : 'en';
+      if (studying.enrollment.lang === lang) return;
+      const id = studying.id, unit = studying.unit;
+      stopLecture();
+      C.toast(tr('lang_changing'));
+      try { await C.api(`/academy/enrollments/${encodeURIComponent(id)}/lang`, { method: 'POST', body: { lang } }); await pageStudy(id, unit); }
+      catch { C.toast(tr('lang_failed'), true); }
+    };
     a['ac-voice'] = () => { if (studying) { studying.voiceMode = studying.voiceMode === false; if (studying.voiceMode === false) stopLecture(); renderStudy(); } };
     a['ac-jump'] = (el) => { const t = [...document.querySelectorAll('.field-sec')].find((x) => x.dataset.domain === el.dataset.domain); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     a['ac-pdf'] = () => downloadPdf();
