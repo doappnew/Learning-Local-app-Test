@@ -749,3 +749,8 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 .ac-langbtns .chip{min-height:46px;min-width:120px;font-weight:700}
 .ac-langpick.attn{outline:3px solid #f59e0b;animation:aclp 0.6s 2}
 @keyframes aclp{50%{transform:scale(1.02)}}
+
+.ac-modal{position:fixed;inset:0;z-index:1000;background:rgba(8,20,60,.72);display:flex;align-items:center;justify-content:center;padding:20px}
+.ac-modal-box{background:#fff;color:#0b1f4d;border-radius:18px;padding:22px;max-width:380px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.4);text-align:center}
+.ac-modal-box h2{font-size:1.2rem;margin:0 0 8px}.ac-modal-box p{margin:0 0 16px;color:#44506b}
+.ac-langbtns.big{flex-direction:column}.ac-langbtns.big .btn{width:100%;min-height:52px;font-size:1.05rem}

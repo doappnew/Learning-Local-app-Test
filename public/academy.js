@@ -419,7 +419,10 @@
           <label>${esc(tr('goal_q'))}<input id="ac-goal" type="text" maxlength="200" placeholder="${esc(tr('goal_ph'))}"></label>
           <div class="ac-plans-preview">${(plans || []).map((p) => `<div class="meta"><span>${esc(planName(p))} · ${esc(planLen(p))}</span><b>${esc(fmtPi(p.price_pi))}</b></div>`).join('')}</div>
           <button class="btn block" data-action="ac-enroll" data-course="${esc(course.id)}">${esc(tr('choose_plan'))}</button></div>
-        <p class="hint">${esc(tr('ai_note'))}</p>`;
+        <p class="hint">${esc(tr('ai_note'))}</p>
+        <div class="ac-modal" id="ac-langmodal" role="dialog" aria-modal="true" aria-labelledby="ac-lm-t"><div class="ac-modal-box">
+          <h2 id="ac-lm-t">🌐 ${esc(tr('pick_lang_t'))}</h2><p>${esc(tr('pick_lang_d'))}</p>
+          <div class="ac-langbtns big">${['en', 'fr'].map((l) => `<button class="btn" data-action="ac-pick-lang" data-lang="${l}">${l === 'fr' ? 'Français' : 'English'}</button>`).join('')}</div></div></div>`;
     } catch { if (my === C.state.rid) C.failed(); }
   }
 
@@ -1023,6 +1026,7 @@
       pickedLang = el.dataset.lang === 'fr' ? 'fr' : 'en';
       document.querySelectorAll('[data-action="ac-pick-lang"]').forEach((b) => { const on = b.dataset.lang === pickedLang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       const box = $('#ac-langpick'); if (box) box.classList.remove('attn');
+      const m = $('#ac-langmodal'); if (m) m.remove();
     };
     a['ac-course-lang'] = async (el) => {
       if (!studying || studying.busy) return;
