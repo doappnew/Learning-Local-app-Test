@@ -22,7 +22,7 @@
       choose_plan: 'Choose my plan', plans_t: 'Choose your plan', plans_sub: 'One payment, paid in full before you start. The same course is spread over the period you choose.',
       plan_intensive: 'Intensive', plan_steady: 'Steady', plan_relaxed: 'Relaxed', weeks2: '2 weeks', month1: '1 month', months3: '3 months',
       per_day: 'messages per day', pay_pi: 'Pay', one_payment: 'one payment', about_day: 'about', pi_day: 'per day',
-      notice_t: 'Learning Local', notice_body: (l) => `Before you choose a field or a course: your course will follow the language the app is in right now (${l === 'fr' ? 'Français' : 'English'}). To change it, use EN | FR at the top of the screen.`,
+      notice_t: 'Learning Local', notice_body: (l) => `Before choosing your field or your course, please choose the language in which you will follow the course. The current app language (${l === 'fr' ? 'Français' : 'English'}) will be used for your tutor. To change it, use EN | FR at the top of the screen. Thank you.`,
       course_lang: 'Course language', lang_changing: 'Changing the course language…', lang_failed: 'Could not change the course language. Try again.',
       sub_until: 'Subscribed until', days_left: 'days left', today_used: 'Messages today', pace_t: 'Your pace', pace_ahead: 'Ahead of schedule', pace_on_track: 'On track', pace_behind: 'A little behind', pace_done: 'Course completed',
       day_of: 'Day', of: 'of', sched_t: 'Daily lesson time', sched_d: 'Pick the hour you are available. You get a reminder every day at that time.', sched_save: 'Save', sched_off: 'Turn off', sched_ok: 'Reminder saved.', sched_next: 'Next reminder',
@@ -86,7 +86,7 @@
       choose_plan: 'Choisir ma formule', plans_t: 'Choisissez votre formule', plans_sub: 'Un seul paiement, réglé en totalité avant de commencer. Le même cours est étalé sur la durée choisie.',
       plan_intensive: 'Intensif', plan_steady: 'Régulier', plan_relaxed: 'Tranquille', weeks2: '2 semaines', month1: '1 mois', months3: '3 mois',
       per_day: 'messages par jour', pay_pi: 'Payer', one_payment: 'un seul paiement', about_day: 'environ', pi_day: 'par jour',
-      notice_t: 'Learning Local', notice_body: (l) => `Avant de choisir une filière ou un cours : votre cours suivra la langue de l\'application en ce moment (${l === 'fr' ? 'Français' : 'English'}). Pour la changer, utilisez EN | FR en haut de l\'écran.`,
+      notice_t: 'Learning Local', notice_body: (l) => `Avant de choisir votre filière ou votre cours, veuillez choisir la langue dans laquelle vous suivrez le cours. La langue actuelle de l\'application (${l === 'fr' ? 'Français' : 'English'}) sera celle de votre tuteur. Pour la changer, utilisez EN | FR en haut de l\'écran. Merci.`,
       course_lang: 'Langue du cours', lang_changing: 'Changement de la langue du cours…', lang_failed: 'Impossible de changer la langue du cours. Réessayez.',
       sub_until: 'Abonné jusqu\'au', days_left: 'jours restants', today_used: 'Messages aujourd\'hui', pace_t: 'Votre rythme', pace_ahead: 'En avance', pace_on_track: 'Dans les temps', pace_behind: 'Un peu en retard', pace_done: 'Cours terminé',
       day_of: 'Jour', of: 'sur', sched_t: 'Heure de la leçon quotidienne', sched_d: 'Choisissez l\'heure où vous êtes disponible. Vous recevez un rappel chaque jour à cette heure.', sched_save: 'Enregistrer', sched_off: 'Désactiver', sched_ok: 'Rappel enregistré.', sched_next: 'Prochain rappel',
@@ -397,7 +397,7 @@
     el.innerHTML = `<img src="/img/logo-mark.png" alt="" width="36" height="36"><div class="ll-bubble"><b>${esc(tr('notice_t'))}</b><p>${esc(tr('notice_body')(C.state.lang))}</p><span class="ll-time">${hm} ✓✓</span></div>`;
     el.addEventListener('click', () => el.remove());
     document.body.appendChild(el);
-    noticeTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 8000);
+    noticeTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 10000);
   }
 
   async function pageCourse(id) {
