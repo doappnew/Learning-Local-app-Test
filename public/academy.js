@@ -397,7 +397,7 @@
     el.innerHTML = `<img src="/img/logo-mark.png" alt="" width="36" height="36"><div class="ll-bubble"><b>${esc(tr('notice_t'))}</b><p>${esc(tr('notice_body')(C.state.lang))}</p><span class="ll-time">${hm} ✓✓</span></div>`;
     el.addEventListener('click', () => el.remove());
     document.body.appendChild(el);
-    noticeTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 10000);
+    noticeTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 6500);
   }
 
   async function pageCourse(id) {

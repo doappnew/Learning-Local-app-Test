@@ -746,7 +746,7 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 .ac-langbar .chip{min-height:40px}
 
 
-.ll-notice{position:fixed;top:30%;left:14px;right:14px;z-index:1200;display:flex;gap:8px;align-items:flex-end;max-width:400px;margin:0 auto;animation:llin .45s cubic-bezier(.2,1.4,.4,1),llbounce 1.1s ease-in-out .5s 4;transition:opacity .4s,transform .4s}
+.ll-notice{position:fixed;top:30%;left:14px;right:14px;z-index:1200;display:flex;gap:8px;align-items:flex-end;max-width:400px;margin:0 auto;animation:llin .45s cubic-bezier(.2,1.4,.4,1),llbounce 1.1s ease-in-out .4s 3;transition:opacity .4s,transform .4s}
 .ll-notice.out{opacity:0;transform:translateY(-14px)}
 .ll-notice img{width:30px;height:30px;border-radius:50%;background:#fff;border:1.5px solid #5fb3e8;box-shadow:0 2px 6px rgba(11,31,77,.25);flex:none}
 .ll-bubble{position:relative;background:#cfe9fb;color:#0f2a52;border:1.5px solid #5fb3e8;border-radius:14px 14px 14px 4px;padding:9px 12px 18px;box-shadow:0 8px 22px rgba(11,31,77,.3);font-size:.84rem;line-height:1.38;font-weight:400}
