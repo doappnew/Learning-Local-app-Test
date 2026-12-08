@@ -232,6 +232,15 @@ async function main() {
     assert.equal(tutor.parseQuiz('{"questions":[{"q":"x","options":["a","b","c"],"answer":0}]}'), null);
   });
 
+  await t('language: the lesson language follows the language chosen in the app', async () => {
+    assert.equal((await call('POST', `/api/academy/enrollments/${enrollId}/lang`, { token: A.token, body: { lang: 'de' } })).status, 400);
+    const r = await call('POST', `/api/academy/enrollments/${enrollId}/lang`, { token: A.token, body: { lang: 'fr' } });
+    assert.equal(r.status, 200);
+    assert.equal((await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).data.enrollment.lang, 'fr');
+    await call('POST', `/api/academy/enrollments/${enrollId}/lang`, { token: A.token, body: { lang: 'en' } });
+    assert.equal((await call('GET', `/api/academy/enrollments/${enrollId}`, { token: A.token })).data.enrollment.lang, 'en');
+    assert.equal((await call('POST', `/api/academy/enrollments/${enrollId}/lang`, { body: { lang: 'en' } })).status, 401);
+  });
   await t('schedule: learner picks the daily hour; the reminder arrives at that hour, once per day', async () => {
     assert.equal((await call('POST', `/api/academy/enrollments/${enrollId}/schedule`, { token: A.token, body: { minutes: 2000 } })).status, 400);
     const s = await call('POST', `/api/academy/enrollments/${enrollId}/schedule`, { token: A.token, body: { minutes: 18 * 60 + 30, tz: 'Africa/Porto-Novo' } });

@@ -255,6 +255,15 @@ function mountAcademy(ctx) {
     });
   }));
 
+  // The lesson language follows the language the learner currently uses in the app (it was frozen at enrolment before).
+  app.post(`${P}/enrollments/:id/lang`, requireAuth, writeLimiter, ah(async (req, res) => {
+    const { e } = await loadEnrollment(req);
+    const lang = (req.body || {}).lang;
+    if (lang !== 'fr' && lang !== 'en') throw bad('lang_invalid');
+    if (e.lang !== lang) await q('update ai_enrollments set lang = $2 where id = $1', [e.id, lang]);
+    res.json({ ok: true, lang });
+  }));
+
   // Daily lesson time: the learner picks the hour; the app reminds them every day while subscribed.
   app.post(`${P}/enrollments/:id/schedule`, requireAuth, writeLimiter, ah(async (req, res) => {
     const { e } = await loadEnrollment(req);

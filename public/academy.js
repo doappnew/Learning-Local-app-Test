@@ -435,6 +435,11 @@
       const url = `/academy/enrollments/${encodeURIComponent(id)}${unitParam != null ? '?unit=' + encodeURIComponent(unitParam) : ''}`;
       let d = await C.api(url);
       if (my !== C.state.rid) return;
+      // The teacher, lesson notes and audio use the language chosen in the app: sync it if it changed since enrolment.
+      if (d.enrollment.lang !== C.state.lang) {
+        try { await C.api(`/academy/enrollments/${encodeURIComponent(id)}/lang`, { method: 'POST', body: { lang: C.state.lang } }); d = await C.api(url); } catch { /* keep the previous language */ }
+        if (my !== C.state.rid) return;
+      }
       if (d.subscription && !d.enrollment.sched_slots && await applyPendingSlots(id)) { d = await C.api(url); if (my !== C.state.rid) return; }
       studying = { tab: 'teacher', notes: {}, id, course: d.course, unit: d.unit, recommended: d.recommended_unit, progress: d.progress, messages: d.messages, sub: d.subscription, pace: d.pace, attendance: d.attendance || null, plans: d.plans, enrollment: d.enrollment, costs: d.costs, passPercent: d.pass_percent, busy: false, quiz: null, result: null };
       renderStudy();
