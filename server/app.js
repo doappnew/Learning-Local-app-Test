@@ -855,7 +855,7 @@ function createApp({ db, pi, config, claude }) {
   });
 
   const publicDir = path.join(__dirname, '..', 'public');
-  app.use(express.static(publicDir, { extensions: ['html'], maxAge: '5m', setHeaders: (res, f) => { if (/\.(jpe?g|png|svg|woff2?)$/i.test(f)) res.setHeader('Cache-Control', 'public, max-age=604800'); } }));
+  app.use(express.static(publicDir, { extensions: ['html'], maxAge: '5m', setHeaders: (res, f) => { if (/\.(jpe?g|png|svg|woff2?)$/i.test(f)) res.setHeader('Cache-Control', 'public, max-age=604800'); else if (/\.(js|css|html)$/i.test(f)) res.setHeader('Cache-Control', 'no-cache'); } }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found')));
   app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 
