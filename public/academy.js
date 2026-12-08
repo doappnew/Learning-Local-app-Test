@@ -22,6 +22,7 @@
       choose_plan: 'Choose my plan', plans_t: 'Choose your plan', plans_sub: 'One payment, paid in full before you start. The same course is spread over the period you choose.',
       plan_intensive: 'Intensive', plan_steady: 'Steady', plan_relaxed: 'Relaxed', weeks2: '2 weeks', month1: '1 month', months3: '3 months',
       per_day: 'messages per day', pay_pi: 'Pay', one_payment: 'one payment', about_day: 'about', pi_day: 'per day',
+      pick_lang_t: 'First, choose the language of your course', pick_lang_d: 'Your teacher, the lessons and the voice will use this language. You can change it later in the classroom.', pick_lang_first: 'Please choose the language of your course first (English or Français).',
       course_lang: 'Course language', lang_changing: 'Changing the course language…', lang_failed: 'Could not change the course language. Try again.',
       sub_until: 'Subscribed until', days_left: 'days left', today_used: 'Messages today', pace_t: 'Your pace', pace_ahead: 'Ahead of schedule', pace_on_track: 'On track', pace_behind: 'A little behind', pace_done: 'Course completed',
       day_of: 'Day', of: 'of', sched_t: 'Daily lesson time', sched_d: 'Pick the hour you are available. You get a reminder every day at that time.', sched_save: 'Save', sched_off: 'Turn off', sched_ok: 'Reminder saved.', sched_next: 'Next reminder',
@@ -85,6 +86,7 @@
       choose_plan: 'Choisir ma formule', plans_t: 'Choisissez votre formule', plans_sub: 'Un seul paiement, réglé en totalité avant de commencer. Le même cours est étalé sur la durée choisie.',
       plan_intensive: 'Intensif', plan_steady: 'Régulier', plan_relaxed: 'Tranquille', weeks2: '2 semaines', month1: '1 mois', months3: '3 mois',
       per_day: 'messages par jour', pay_pi: 'Payer', one_payment: 'un seul paiement', about_day: 'environ', pi_day: 'par jour',
+      pick_lang_t: 'D\'abord, choisissez la langue de votre cours', pick_lang_d: 'Votre professeur, les leçons et la voix utiliseront cette langue. Vous pourrez la changer plus tard dans la salle de cours.', pick_lang_first: 'Veuillez d\'abord choisir la langue de votre cours (English ou Français).',
       course_lang: 'Langue du cours', lang_changing: 'Changement de la langue du cours…', lang_failed: 'Impossible de changer la langue du cours. Réessayez.',
       sub_until: 'Abonné jusqu\'au', days_left: 'jours restants', today_used: 'Messages aujourd\'hui', pace_t: 'Votre rythme', pace_ahead: 'En avance', pace_on_track: 'Dans les temps', pace_behind: 'Un peu en retard', pace_done: 'Cours terminé',
       day_of: 'Jour', of: 'sur', sched_t: 'Heure de la leçon quotidienne', sched_d: 'Choisissez l\'heure où vous êtes disponible. Vous recevez un rappel chaque jour à cette heure.', sched_save: 'Enregistrer', sched_off: 'Désactiver', sched_ok: 'Rappel enregistré.', sched_next: 'Prochain rappel',
@@ -384,7 +386,9 @@
     } catch { if (my === C.state.rid) C.failed(); }
   }
 
+  let pickedLang = null; // the course language the learner chooses BEFORE choosing the course
   async function pageCourse(id) {
+    pickedLang = null;
     studying = null;
     const my = C.state.rid;
     C.loading();
@@ -407,6 +411,8 @@
           <p class="hint">${esc(tr('preview_note'))}</p></div>
         <div class="card"><h3>${esc(tr('c_assess'))}</h3><p>${esc(tr('c_assess_d'))}</p></div>
         ${(plans || []).length ? `<div class="card"><h3>${esc(tr('c_pace'))}</h3>${plans.map((p) => `<div class="meta"><span>${esc(planName(p))} · ${esc(planLen(p))}</span><b>≈ ${esc(Math.round((course.unit_count / (p.days / 7)) * 10) / 10)} ${esc(tr('c_per_week'))}</b></div>`).join('')}</div>` : ''}
+        <div class="card ac-langpick" id="ac-langpick"><h3>🌐 ${esc(tr('pick_lang_t'))}</h3><p class="hint">${esc(tr('pick_lang_d'))}</p>
+          <div class="ac-langbtns">${['en', 'fr'].map((l) => `<button class="chip" data-action="ac-pick-lang" data-lang="${l}" aria-pressed="false">${l === 'fr' ? 'Français' : 'English'}</button>`).join('')}</div></div>
         <div class="card"><h3>${esc(tr('profile_t'))}</h3>
           <label>${esc(tr('level_q'))}<select id="ac-level">${lv('beginner')}${lv('intermediate')}${lv('advanced')}</select></label>
           <label>${esc(tr('age_q'))}<input id="ac-age" type="number" inputmode="numeric" min="4" max="100"></label>
@@ -419,11 +425,16 @@
 
   async function enroll(courseId) {
     if (!C.state.user) { C.toast(tr('sign_in_needed'), true); return; }
+    if (pickedLang !== 'en' && pickedLang !== 'fr') {
+      C.toast(tr('pick_lang_first'), true);
+      const box = $('#ac-langpick'); if (box) { box.classList.add('attn'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return;
+    }
     const age = parseInt(($('#ac-age') || {}).value, 10);
     if (!Number.isInteger(age) || age < 4 || age > 100) { C.toast(tr('err_age_invalid'), true); return; }
     let tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { /* default */ }
     try {
-      const r = await C.api('/academy/enroll', { method: 'POST', body: { courseId, lang: C.state.lang, level: ($('#ac-level') || {}).value, age, goal: (($('#ac-goal') || {}).value || '').trim(), tz } });
+      const r = await C.api('/academy/enroll', { method: 'POST', body: { courseId, lang: pickedLang, level: ($('#ac-level') || {}).value, age, goal: (($('#ac-goal') || {}).value || '').trim(), tz } });
       location.hash = '#/academy/study/' + r.id;
     } catch (e) { C.toast(errMsg(e), true); }
   }
@@ -1008,6 +1019,11 @@
     a['ac-quiz'] = () => startQuiz();
     a['ac-quick'] = (el) => quick(el.dataset.q);
     a['ac-mic'] = () => toggleMic();
+    a['ac-pick-lang'] = (el) => {
+      pickedLang = el.dataset.lang === 'fr' ? 'fr' : 'en';
+      document.querySelectorAll('[data-action="ac-pick-lang"]').forEach((b) => { const on = b.dataset.lang === pickedLang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      const box = $('#ac-langpick'); if (box) box.classList.remove('attn');
+    };
     a['ac-course-lang'] = async (el) => {
       if (!studying || studying.busy) return;
       const lang = el.dataset.lang === 'fr' ? 'fr' : 'en';

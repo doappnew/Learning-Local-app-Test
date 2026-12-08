@@ -119,6 +119,7 @@ async function main() {
   });
 
   let firstReplyId;
+  const d0 = (x) => String(x);
   await t('chat: placement, plan, pace, profile and cached course material reach the tutor', async () => {
     const r = await chat(A, enrollId, 'I know nothing about programming.');
     assert.equal(r.status, 200, JSON.stringify(r.data));
@@ -132,6 +133,11 @@ async function main() {
     await chat(A, enrollId, 'print is a function?');
     assert.equal(claudeCalls.slice(before).filter((x) => /dense, accurate lesson notes/.test(x.system)).length, 0, 'material is generated once and reused');
     assert.deepEqual(claudeCalls[claudeCalls.length - 1].messages.map((m) => m.role), ['user', 'assistant', 'user']);
+    // the course language decides the reply language
+    const lastMsgs = claudeCalls[claudeCalls.length - 1].messages;
+    assert.match(lastMsgs[lastMsgs.length - 1].content, /\[Réponds en français\.\]$/);
+    assert.match(claudeCalls[claudeCalls.length - 1].system, /Write EVERY reply in French/);
+    assert.doesNotMatch(d0(lastMsgs[0].content), /Réponds en français/);
     const d = (await call('GET', `/api/academy/enrollments/${enrollId}?unit=0`, { token: A.token })).data;
     assert.equal(d.messages.length, 4); assert.equal(d.subscription.used_today, 2); assert.equal(d.recommended_unit, 0);
     assert.equal(d.pace.day, 1); assert.equal(d.pace.status, 'behind' === d.pace.status ? 'behind' : d.pace.status);

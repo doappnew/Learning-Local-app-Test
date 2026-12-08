@@ -744,3 +744,8 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 
 .ac-langbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .ac-langbar .chip{min-height:40px}
+
+.ac-langbtns{display:flex;gap:10px;margin-top:8px}
+.ac-langbtns .chip{min-height:46px;min-width:120px;font-weight:700}
+.ac-langpick.attn{outline:3px solid #f59e0b;animation:aclp 0.6s 2}
+@keyframes aclp{50%{transform:scale(1.02)}}

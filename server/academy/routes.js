@@ -434,7 +434,10 @@ function mountAcademy(ctx) {
         pace: paceOf(e, sub, course, mastered),
         attendance: await attendanceOf(e, sub),
       });
-      const reply = await claude.complete({ system, messages: hist, maxTokens: 1600 });
+      // The course language decides the reply language, whatever language the previous turns or the button label used.
+      const langNote = e.lang === 'fr' ? '\n\n[Réponds en français.]' : '\n\n[Answer in English.]';
+      const msgs = hist.map((m, i) => (i === hist.length - 1 && m.role === 'user' ? { ...m, content: m.content + langNote } : m));
+      const reply = await claude.complete({ system, messages: msgs, maxTokens: 1600 });
       const saved = (await q('insert into ai_messages (enrollment_id, unit_index, role, content) values ($1,$2,$3,$4) returning id, created_at', [e.id, unit.index, 'assistant', reply])).rows[0];
       await q('update ai_enrollments set last_unit = $2 where id = $1', [e.id, unit.index]);
       await q("insert into ai_unit_progress (enrollment_id, unit_index) values ($1,$2) on conflict do nothing", [e.id, unit.index]);
