@@ -646,7 +646,7 @@
     hideBanner();
     const b = document.createElement('a');
     b.id = 'ac-banner'; b.className = 'ac-banner'; b.href = `#/academy/study/${n.enrollment_id}`;
-    b.textContent = `🔔 ${tr('lesson_time')}: ${lg(n.title)} · ${tr('open_lesson')} →`;
+    b.innerHTML = `<span class="ac-bell">🔔</span><span class="ac-bn-txt"><small>${esc(tr('lesson_time'))}</small><b>${esc(lg(n.title))}</b></span><span class="ac-bn-go">${esc(tr('open_lesson'))} →</span>`;
     document.body.appendChild(b);
     if (!shown.has(n.id)) {
       shown.add(n.id);

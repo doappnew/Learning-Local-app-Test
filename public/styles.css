@@ -263,7 +263,6 @@ a.card.ac-promo { display: flex; align-items: center; gap: 12px; background: lin
 .ac-plans-preview { margin: 8px 0; }
 .ac-sched { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin-top: 8px; }
 .ac-sched label { flex: 1; min-width: 120px; }
-.ac-banner { position: fixed; left: 8px; right: 8px; top: 8px; z-index: 50; background: #0b2447; color: #fff; padding: 12px 14px; border-radius: 12px; font-weight: 700; text-decoration: none; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
 
 /* ---- Home: professional layout ---- */
 .home-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
@@ -755,3 +754,12 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 @keyframes llin{from{opacity:0;transform:translateY(-22px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes llbounce{0%,100%{transform:translateY(0)}35%{transform:translateY(-9px)}65%{transform:translateY(2px)}}
 .price-note{margin:8px 2px 0;font-size:.72rem;line-height:1.35;color:#5b6b85;font-weight:400;text-align:center}
+.ac-banner{position:fixed;left:10px;right:10px;top:10px;z-index:1300;display:flex;align-items:center;gap:10px;max-width:440px;margin:0 auto;padding:10px 12px;border-radius:16px;text-decoration:none;color:#3a2300;background:linear-gradient(135deg,#ffd54a,#ff9f1c);border:2px solid #fff;box-shadow:0 0 0 3px rgba(255,159,28,.45),0 10px 26px rgba(0,0,0,.35);animation:acbin .55s cubic-bezier(.2,1.5,.4,1),acbpulse 1.6s ease-in-out .6s infinite}
+.ac-bell{flex:none;width:40px;height:40px;border-radius:50%;background:#0b2447;display:flex;align-items:center;justify-content:center;font-size:1.3rem;transform-origin:50% 12%;animation:acbring 1.6s ease-in-out .5s infinite}
+.ac-bn-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.ac-bn-txt small{font-size:.7rem;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#6b3f00}
+.ac-bn-txt b{font-size:.95rem;font-weight:800;color:#2b1700;line-height:1.2}
+.ac-bn-go{flex:none;background:#0b2447;color:#fff;font-weight:700;font-size:.8rem;padding:8px 11px;border-radius:999px}
+@keyframes acbin{from{opacity:0;transform:translateY(-70px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes acbpulse{0%,100%{box-shadow:0 0 0 3px rgba(255,159,28,.45),0 10px 26px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 9px rgba(255,159,28,.15),0 10px 26px rgba(0,0,0,.35)}}
+@keyframes acbring{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(18deg)}20%{transform:rotate(-16deg)}30%{transform:rotate(12deg)}40%{transform:rotate(-8deg)}48%{transform:rotate(4deg)}}
