@@ -754,3 +754,4 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 .ll-time{position:absolute;right:10px;bottom:3px;font-size:.66rem;color:#4b6d8f}
 @keyframes llin{from{opacity:0;transform:translateY(-22px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes llbounce{0%,100%{transform:translateY(0)}35%{transform:translateY(-9px)}65%{transform:translateY(2px)}}
+.price-note{margin:8px 2px 0;font-size:.72rem;line-height:1.35;color:#5b6b85;font-weight:400;text-align:center}

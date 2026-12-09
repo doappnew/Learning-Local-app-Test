@@ -21,7 +21,7 @@
       profile_t: 'About you', level_q: 'Your level in this subject', age_q: 'Your age', goal_q: 'Your goal (optional)', goal_ph: 'Example: get a job, pass an exam…',
       choose_plan: 'Choose my plan', plans_t: 'Choose your plan', plans_sub: 'One payment, paid in full before you start. The same course is spread over the period you choose.',
       plan_intensive: 'Intensive', plan_steady: 'Steady', plan_relaxed: 'Relaxed', weeks2: '2 weeks', month1: '1 month', months3: '3 months',
-      per_day: 'messages per day', pay_pi: 'Pay', one_payment: 'one payment', about_day: 'about', pi_day: 'per day',
+      per_day: 'messages per day', pay_pi: 'Pay', one_payment: 'one payment', price_note: '* Launch pricing in Pi, subject to change. The value of Pi is not yet fixed.', about_day: 'about', pi_day: 'per day',
       notice_t: 'Learning Local', notice_body: (l) => `Before choosing your field or your course, please choose the language in which you will follow the course. The current app language (${l === 'fr' ? 'Français' : 'English'}) will be used for your tutor. To change it, use EN | FR at the top of the screen. Thank you.`,
       course_lang: 'Course language', lang_changing: 'Changing the course language…', lang_failed: 'Could not change the course language. Try again.',
       sub_until: 'Subscribed until', days_left: 'days left', today_used: 'Messages today', pace_t: 'Your pace', pace_ahead: 'Ahead of schedule', pace_on_track: 'On track', pace_behind: 'A little behind', pace_done: 'Course completed',
@@ -85,7 +85,7 @@
       profile_t: 'À propos de vous', level_q: 'Votre niveau dans cette matière', age_q: 'Votre âge', goal_q: 'Votre objectif (facultatif)', goal_ph: 'Exemple : trouver un emploi, réussir un examen…',
       choose_plan: 'Choisir ma formule', plans_t: 'Choisissez votre formule', plans_sub: 'Un seul paiement, réglé en totalité avant de commencer. Le même cours est étalé sur la durée choisie.',
       plan_intensive: 'Intensif', plan_steady: 'Régulier', plan_relaxed: 'Tranquille', weeks2: '2 semaines', month1: '1 mois', months3: '3 mois',
-      per_day: 'messages par jour', pay_pi: 'Payer', one_payment: 'un seul paiement', about_day: 'environ', pi_day: 'par jour',
+      per_day: 'messages par jour', pay_pi: 'Payer', one_payment: 'un seul paiement', price_note: '* Tarifs de lancement en Pi, susceptibles d\'évoluer. La valeur du Pi n\'est pas encore fixée.', about_day: 'environ', pi_day: 'par jour',
       notice_t: 'Learning Local', notice_body: (l) => `Avant de choisir votre filière ou votre cours, veuillez choisir la langue dans laquelle vous suivrez le cours. La langue actuelle de l\'application (${l === 'fr' ? 'Français' : 'English'}) sera celle de votre tuteur. Pour la changer, utilisez EN | FR en haut de l\'écran. Merci.`,
       course_lang: 'Langue du cours', lang_changing: 'Changement de la langue du cours…', lang_failed: 'Impossible de changer la langue du cours. Réessayez.',
       sub_until: 'Abonné jusqu\'au', days_left: 'jours restants', today_used: 'Messages aujourd\'hui', pace_t: 'Votre rythme', pace_ahead: 'En avance', pace_on_track: 'Dans les temps', pace_behind: 'Un peu en retard', pace_done: 'Cours terminé',
@@ -254,9 +254,9 @@
     const off = aiReady === false;
     if (!off) setTimeout(() => warmUp(enrollmentId, plans), 0);
     return `${off ? `<div class="card"><p class="muted">${esc(tr('err_ai_not_configured'))}</p></div>` : ''}${periodsPicker(enrollmentId)}<div class="ac-plans">${plans.map((p) => `<div class="card ac-plan">
-      <div class="lesson-top"><h3>${esc(planName(p))} · ${esc(planLen(p))}</h3><div class="price">${esc(fmtPi(p.price_pi))}</div></div>
+      <div class="lesson-top"><h3>${esc(planName(p))} · ${esc(planLen(p))}</h3><div class="price">${esc(fmtPi(p.price_pi))}*</div></div>
       <p class="muted">${esc(tr('one_payment'))} · ${esc(p.daily_cap)} ${esc(tr('per_day'))} · ${esc(tr('about_day'))} ${esc(fmtPi(p.price_pi / p.days))} ${esc(tr('pi_day'))}</p>
-      <button class="btn block"${off ? ' disabled' : ''} data-action="ac-buy" data-plan="${esc(p.id)}" data-enrollment="${esc(enrollmentId)}">${esc(tr('pay_pi'))} ${esc(fmtPi(p.price_pi))}</button></div>`).join('')}</div>`;
+      <button class="btn block"${off ? ' disabled' : ''} data-action="ac-buy" data-plan="${esc(p.id)}" data-enrollment="${esc(enrollmentId)}">${esc(tr('pay_pi'))} ${esc(fmtPi(p.price_pi))}</button></div>`).join('')}</div><p class="price-note">${esc(tr('price_note'))}</p>`;
   }
 
   // ---------------------------------------------------------------- Pi payment: one block payment for the whole plan
@@ -427,7 +427,8 @@
           <label>${esc(tr('level_q'))}<select id="ac-level">${lv('beginner')}${lv('intermediate')}${lv('advanced')}</select></label>
           <label>${esc(tr('age_q'))}<input id="ac-age" type="number" inputmode="numeric" min="4" max="100"></label>
           <label>${esc(tr('goal_q'))}<input id="ac-goal" type="text" maxlength="200" placeholder="${esc(tr('goal_ph'))}"></label>
-          <div class="ac-plans-preview">${(plans || []).map((p) => `<div class="meta"><span>${esc(planName(p))} · ${esc(planLen(p))}</span><b>${esc(fmtPi(p.price_pi))}</b></div>`).join('')}</div>
+          <div class="ac-plans-preview">${(plans || []).map((p) => `<div class="meta"><span>${esc(planName(p))} · ${esc(planLen(p))}</span><b>${esc(fmtPi(p.price_pi))}*</b></div>`).join('')}</div>
+          <p class="price-note">${esc(tr('price_note'))}</p>
           <button class="btn block" data-action="ac-enroll" data-course="${esc(course.id)}">${esc(tr('choose_plan'))}</button></div>
         <p class="hint">${esc(tr('ai_note'))}</p>`;
       if (C.state.user) chatNotice();
