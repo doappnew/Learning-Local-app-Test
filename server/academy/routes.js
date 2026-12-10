@@ -760,6 +760,20 @@ function mountAcademy(ctx) {
     res.json({ subscriptions: r.rows, paid: Number(t.rows[0].paid), total_pi: Number(t.rows[0].total_pi) });
   }));
 
+  // Owner statistics / accounting for a period (read-only). ?from=YYYY-MM-DD&to=YYYY-MM-DD (default: last 30 days, max 366 days).
+  const statsOf = async (req) => {
+    const stats = require('./stats');
+    const p = stats.parsePeriod(req.query.from, req.query.to);
+    if (!p) throw new HttpError(400, 'period_invalid');
+    return stats.collect(q, p);
+  };
+  app.get(`${P}/admin/stats`, requireAuth, requireAdmin, ah(async (req, res) => { res.json(await statsOf(req)); }));
+  app.get(`${P}/admin/stats.pdf`, requireAuth, requireAdmin, writeLimiter, ah(async (req, res) => {
+    const s = await statsOf(req);
+    const buf = await require('./stats').buildStatsPdf(s);
+    res.set('content-type', 'application/pdf').set('content-disposition', `attachment; filename="learning-local-stats-${s.period.from}_${s.period.to}.pdf"`).set('cache-control', 'private, no-store').send(buf);
+  }));
+
   app.get(`${P}/admin/reports`, requireAuth, requireAdmin, ah(async (_req, res) => {
     const r = await q(
       `select rp.id, rp.note, rp.created_at, m.content, e.course_id, m.unit_index

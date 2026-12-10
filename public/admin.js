@@ -60,6 +60,13 @@
           <button class="btn" data-action="adm-grant">Offrir l'abonnement</button>
           ${subs.subscriptions.map((x) => `<div class="meta"><span>@${esc(x.username)} · ${esc(x.course_id)}</span><span>${esc(PLAN_FR[x.plan_id] || x.plan_id)} · ${esc(x.price_pi)} Pi · ${esc(x.status)}</span></div>`).join('') || '<p class="muted">Aucun abonné pour le moment.</p>'}</details>
 
+        <details class="card"><summary><strong>Statistiques et comptabilité</strong></summary>
+          <p class="hint">Choisissez une période (heure UTC, 366 jours au maximum) : vous voyez les chiffres et vous pouvez télécharger le PDF.</p>
+          <div class="meta"><button class="btn small alt" data-action="adm-st-preset" data-days="1">Aujourd'hui</button><button class="btn small alt" data-action="adm-st-preset" data-days="7">7 jours</button><button class="btn small alt" data-action="adm-st-preset" data-days="30">30 jours</button></div>
+          <label>Du<input id="st-from" type="date"></label><label>Au<input id="st-to" type="date"></label>
+          <button class="btn" data-action="adm-st-show">Afficher</button> <button class="btn alt" data-action="adm-st-pdf">📄 Télécharger le PDF</button>
+          <div id="st-out"></div></details>
+
         <details class="card"><summary><strong>6. Signalements (${rep.reports.length})</strong></summary>
           ${rep.reports.map((x) => `<div class="card"><div class="meta"><span>${esc(x.course_id)} · unité ${esc(x.unit_index + 1)}</span></div>
             <p style="white-space:pre-wrap">${esc(x.note || '(sans note)')}</p><p class="muted" style="white-space:pre-wrap">${esc(String(x.content).slice(0, 600))}</p></div>`).join('') || '<p class="muted">Aucun signalement.</p>'}</details>
@@ -114,6 +121,40 @@
     };
     a['adm-img-reset'] = async (el) => {
       try { await C.api(`/academy/admin/images/${encodeURIComponent(el.dataset.key)}`, { method: 'DELETE' }); C.toast('Image d\'origine rétablie.'); window.LLAcademy && window.LLAcademy.resetCache && window.LLAcademy.resetCache(); page(); } catch { C.toast('Échec.', true); }
+    };
+    const isoDay = (d) => d.toISOString().slice(0, 10);
+    const stQuery = () => { const f = val('st-from'); const t2 = val('st-to'); return (f ? `from=${f}` : '') + (f && t2 ? '&' : '') + (t2 ? `to=${t2}` : ''); };
+    a['adm-st-preset'] = (el) => {
+      const n = Number(el.dataset.days) || 30; const to = new Date(); const from = new Date(Date.now() - (n - 1) * 86400_000);
+      if ($('st-from')) $('st-from').value = isoDay(from); if ($('st-to')) $('st-to').value = isoDay(to); a['adm-st-show']();
+    };
+    a['adm-st-show'] = async () => {
+      const out = $('st-out'); if (!out) return; out.innerHTML = '<p class="muted">Chargement…</p>';
+      try {
+        const s = await C.api('/academy/admin/stats' + (stQuery() ? '?' + stQuery() : ''));
+        const f = (n) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 4 });
+        out.innerHTML = `<p class="muted">Du ${esc(s.period.from)} au ${esc(s.period.to)} (${s.period.days} j)</p>
+          <div class="meta"><span>Comptes au total</span><b>${f(s.users.total)}</b></div>
+          <div class="meta"><span>Nouveaux comptes</span><b>${f(s.users.new)}</b></div>
+          <div class="meta"><span>Connectés (dernière connexion dans la période)</span><b>${f(s.users.connected)}</b></div>
+          <div class="meta"><span>Achats</span><b>${f(s.purchases.count)} · ${f(s.purchases.pi)} Pi</b></div>
+          ${s.purchases.by_plan.map((p) => `<div class="meta"><span>&nbsp;&nbsp;${esc(PLAN_FR[p.plan] || p.plan)}</span><b>${p.count} · ${f(p.pi)} Pi</b></div>`).join('')}
+          <div class="meta"><span>Abonnements en cours</span><b>${f(s.subscriptions_now.active)}</b></div>
+          <div class="meta"><span>Abonnements terminés</span><b>${f(s.subscriptions_now.expired)}</b></div>
+          <div class="meta"><span>En attente de paiement</span><b>${f(s.subscriptions_now.pending)}</b></div>
+          <div class="meta"><span>Inscriptions aux cours</span><b>${f(s.enrollments.count)}</b></div>
+          <div class="meta"><span>Réponses des enseignants virtuels</span><b>${f(s.tutor_answers)}</b></div>
+          <p class="muted">La base ne garde que la dernière connexion de chacun : « connectés » compte les personnes dont la dernière connexion est dans la période.</p>`;
+      } catch (e) { out.innerHTML = `<p class="muted">${e.code === 'period_invalid' ? 'Période invalide (dates dans l\'ordre, 366 jours au maximum).' : 'Échec du chargement.'}</p>`; }
+    };
+    a['adm-st-pdf'] = async () => {
+      try {
+        const res = await fetch('/api/academy/admin/stats.pdf' + (stQuery() ? '?' + stQuery() : ''), { headers: { Authorization: 'Bearer ' + C.state.token } });
+        if (!res.ok) throw new Error('pdf_' + res.status);
+        const url = URL.createObjectURL(await res.blob());
+        const el = document.createElement('a'); el.href = url; el.download = 'learning-local-statistiques.pdf'; document.body.appendChild(el); el.click(); el.remove();
+        C.toast('PDF prêt.');
+      } catch { C.toast('Échec du PDF (vérifiez les dates).', true); }
     };
     a['adm-grant'] = async () => {
       try {

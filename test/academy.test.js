@@ -37,6 +37,25 @@ async function main() {
   };
   const chat = (who, id, message = 'hello', unitIndex = 0) => call('POST', `/api/academy/enrollments/${id}/chat`, { token: who.token, body: { unitIndex, message } });
 
+  await t('owner statistics: counts for a period, PDF download, admin only, bad periods refused', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const s = await call('GET', `/api/academy/admin/stats?from=${today}&to=${today}`, { token: AD.token });
+    assert.equal(s.status, 200, JSON.stringify(s.data));
+    assert.ok(s.data.users.total >= 3 && s.data.users.connected >= 3 && s.data.users.new >= 3);
+    assert.equal(s.data.period.days, 1);
+    assert.ok(Array.isArray(s.data.daily) && s.data.daily.length === 1 && typeof s.data.purchases.pi === 'number');
+    assert.equal((await call('GET', '/api/academy/admin/stats', { token: AD.token })).data.period.days, 30);
+    assert.equal((await call('GET', '/api/academy/admin/stats?from=2020-01-01&to=2026-12-01', { token: AD.token })).status, 400);
+    assert.equal((await call('GET', '/api/academy/admin/stats?from=2026-12-05&to=2026-12-01', { token: AD.token })).status, 400);
+    assert.equal((await call('GET', '/api/academy/admin/stats?from=abc', { token: AD.token })).status, 400);
+    assert.equal((await call('GET', '/api/academy/admin/stats', { token: B.token })).status, 403);
+    assert.equal((await call('GET', '/api/academy/admin/stats')).status, 401);
+    const pdf = await fetch(`${base}/api/academy/admin/stats.pdf?from=${today}&to=${today}`, { headers: { authorization: `Bearer ${AD.token}` } });
+    assert.equal(pdf.status, 200); assert.match(pdf.headers.get('content-type'), /application\/pdf/);
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString(), '%PDF');
+    assert.equal((await fetch(`${base}/api/academy/admin/stats.pdf`, { headers: { authorization: `Bearer ${B.token}` } })).status, 403);
+  });
+
   await t('catalog: curriculum complete, three plans, no tutor-only fields', async () => {
     assert.ok(COURSES.length >= 30);
     assert.equal(new Set(COURSES.map((c) => c.domain)).size, 11);
