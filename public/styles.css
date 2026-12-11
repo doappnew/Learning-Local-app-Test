@@ -793,9 +793,13 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 .ac-teacher .av-eyes circle:first-child, .ac-teacher .av-eyes circle:nth-child(2) { filter: drop-shadow(0 0 2px currentColor); }
 
 /* v44: photo teachers - gentle breathing, brighter and slightly zoomed while the teacher speaks */
-.av-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 20px; display: block; animation: avphoto 5s ease-in-out infinite; }
-.speaking .av-photo { animation: avphotoTalk 1.1s ease-in-out infinite; }
+.av-photo-wrap { display: block; position: relative; width: 100%; height: 100%; border-radius: 20px; overflow: hidden; animation: avphoto 5s ease-in-out infinite; }
+.speaking .av-photo-wrap { animation: avphotoTalk 1.6s ease-in-out infinite; }
+.av-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av-photo.av-jaw { position: absolute; inset: 0; clip-path: inset(var(--m) 0 0 0); transform: translateY(calc(var(--jaw, 0) * 4.4%)); will-change: transform;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 26%, #000 74%, transparent 100%), linear-gradient(180deg, #000 0, #000 calc(var(--m) + 7%), transparent calc(var(--m) + 19%));
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0, #000 26%, #000 74%, transparent 100%), linear-gradient(180deg, #000 0, #000 calc(var(--m) + 7%), transparent calc(var(--m) + 19%)); mask-composite: intersect; }
 @keyframes avphoto { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
-@keyframes avphotoTalk { 0%, 100% { transform: scale(1.02) translateY(0); filter: brightness(1); } 25% { transform: scale(1.045) translateY(-1px); filter: brightness(1.06); } 60% { transform: scale(1.03) translateY(1px); filter: brightness(1.02); } }
+@keyframes avphotoTalk { 0%, 100% { transform: scale(1.015) rotate(0); } 30% { transform: scale(1.03) rotate(.6deg); } 65% { transform: scale(1.02) rotate(-.6deg); } }
 .ac-teacher { overflow: hidden; } .ac-teacher .ac-badge { overflow: visible; }
-@media (prefers-reduced-motion: reduce) { .av-photo, .speaking .av-photo { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .av-photo-wrap, .speaking .av-photo-wrap { animation: none; } }

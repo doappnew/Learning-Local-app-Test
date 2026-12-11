@@ -774,7 +774,7 @@
         lec.timer = setInterval(() => { if (!L || L.token !== token) { clearInterval(lec.timer); return; } lec.frac = Math.min(0.98, (Date.now() - t0) / est); updateStage(); }, 200);
         updateStage();
       };
-      u.onboundary = (ev) => { if (L && L.token === token && lec.i === idx && ev && ev.charIndex > 0) { lec.frac = Math.min(1, ev.charIndex / x.text.length); } };
+      u.onboundary = (ev) => { if (L && L.token === token) lec.wordAt = performance.now(); if (L && L.token === token && lec.i === idx && ev && ev.charIndex > 0) { lec.frac = Math.min(1, ev.charIndex / x.text.length); } };
       u.onend = () => { if (!L || L.token !== token) return; if (idx === lec.units.length - 1) { if (lec.timer) { clearInterval(lec.timer); lec.timer = null; } lec.status = 'done'; lec.frac = 1; updateStage(); } };
       u.onerror = (ev) => { if (ev && ev.error !== 'canceled' && ev.error !== 'interrupted') fail(); };
       speechSynthesis.speak(u);
@@ -936,7 +936,37 @@
   }
   const TEACHER_STYLE = 'photo'; // 'photo' (AI-generated android portraits in /teachers), 'robot' (drawn android) or 'human' (illustrated portrait)
   const teacherSlug = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-  const teacherPhoto = (course) => `<img class="av-photo" src="/teachers/${esc(teacherSlug(course && course.teacher))}.webp" alt="" decoding="async" onerror="this.style.display='none'">`;
+  // Where the lips meet, as a share of the portrait height (the lower face is lowered from this line while the teacher speaks).
+  const MOUTH_Y = { afi: 52, joseph: 51, jean: 56.5, koffi: 48.5, senami: 51.5, donatien: 50, gildas: 55, rosine: 54, nadege: 57, armand: 54, florent: 60 };
+  const teacherPhoto = (course) => { const sl = teacherSlug(course && course.teacher); const m = MOUTH_Y[sl] || 54; const src = `/teachers/${esc(sl)}.webp`;
+    return `<span class="av-photo-wrap" style="--m:${m}%"><img class="av-photo" src="${src}" alt="" decoding="async" onerror="this.style.display='none'"><img class="av-photo av-jaw" src="${src}" alt="" aria-hidden="true" decoding="async"></span>`; };
+  // Talking mouth: the jaw follows the real voice level when we play the server audio, and the rhythm of the words with the device voice.
+  let jaw = 0; let mouthRaf = 0;
+  function voiceLevel() {
+    const lec = L; if (!lec || lec.status !== 'playing') return 0;
+    try {
+      const el = lec.audio;
+      if (lec.mode === 'server' && el) {
+        if (!el._an) {
+          const AC = window.AudioContext || window.webkitAudioContext; if (!AC) throw new Error('no_ac');
+          window._llCtx = window._llCtx || new AC(); const ctx = window._llCtx; const src = ctx.createMediaElementSource(el); const an = ctx.createAnalyser(); an.fftSize = 512;
+          src.connect(an); an.connect(ctx.destination); el._an = an; el._buf = new Uint8Array(an.fftSize);
+        }
+        if (window._llCtx && window._llCtx.state === 'suspended') window._llCtx.resume();
+        el._an.getByteTimeDomainData(el._buf); let sum = 0; for (let k = 0; k < el._buf.length; k += 1) { const v = (el._buf[k] - 128) / 128; sum += v * v; }
+        const rms = Math.sqrt(sum / el._buf.length); return Math.max(0, Math.min(1, (rms - 0.015) * 7));
+      }
+    } catch { /* fall back to the rhythm below */ }
+    const t = performance.now() / 1000; const syll = 0.5 + 0.5 * Math.sin(t * 6.28 * 5.2); const gate = 0.55 + 0.45 * Math.sin(t * 6.28 * 1.3 + Math.sin(t * 0.9) * 2);
+    const word = lec.wordAt && performance.now() - lec.wordAt < 140 ? 1 : 0;
+    return Math.min(1, Math.max(word * 0.9, syll * gate * 0.9));
+  }
+  function mouthTick() {
+    const target = voiceLevel(); jaw += (target - jaw) * (target > jaw ? 0.6 : 0.35);
+    const w = document.querySelector('#ac-avatar .av-photo-wrap'); if (w) w.style.setProperty('--jaw', jaw.toFixed(3));
+    mouthRaf = requestAnimationFrame(mouthTick);
+  }
+  function ensureMouth() { if (!mouthRaf) mouthRaf = requestAnimationFrame(mouthTick); }
   const avatarFor = (course) => (TEACHER_STYLE === 'photo' ? teacherPhoto(course) : TEACHER_STYLE === 'robot' ? teacherRobot(course) : teacherSvg(course));
   // Countdown while the teacher or the voice is being prepared: the estimate comes from the last times it really took.
   const prepTimes = { reply: [], voice: [] };
@@ -969,7 +999,7 @@
     const who = `${esc(s.course.teacher || '')} · ${esc(tr('virtual_teacher'))}`;
     const title = lg(s.course.units[s.unit].title);
     let face; let ctl = '';
-    ensureCountdown();
+    ensureCountdown(); ensureMouth();
     if (s.busy) face = `<p class="ac-stage-msg"><span class="dots"><i></i><i></i><i></i></span> ${esc(tr('stage_prep'))}</p><p class="ac-countdown" id="ac-countdown" aria-live="polite">${esc(countdownText('reply', cdWas.busy ? cdWas.since : Date.now()))}</p>`;
     else if (!last) { face = `<p class="ac-stage-msg">${esc(tr('stage_empty'))}</p>`; ctl = `<button class="btn" data-action="ac-begin"${locked ? ' disabled' : ''}>▶ ${esc(tr('stage_start'))}</button>`; }
     else if (L && L.mid === last.id && L.sid === s.id) {
