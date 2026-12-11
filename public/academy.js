@@ -973,7 +973,7 @@
       g.addColorStop(Math.max(0, cx - 0.27), 'rgba(0,0,0,0)'); g.addColorStop(cx - 0.12, 'rgba(0,0,0,1)'); g.addColorStop(cx + 0.12, 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, cx + 0.27), 'rgba(0,0,0,0)');
       c.fillStyle = g; c.fillRect(0, 0, S, S);
       g = c.createLinearGradient(0, 0, 0, S);
-      g.addColorStop(Math.max(0, my - 0.002), 'rgba(0,0,0,0)'); g.addColorStop(my, 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, my + 0.07), 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, my + 0.2), 'rgba(0,0,0,0)');
+      g.addColorStop(Math.max(0, my - 0.002), 'rgba(0,0,0,0)'); g.addColorStop(my, 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, my + 0.022), 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, my + 0.065), 'rgba(0,0,0,0)');
       c.fillStyle = g; c.fillRect(0, 0, S, S);
       A.patch = P; A.ready = true;
       try { const e = EYES[sl] || [42, 60, 35]; const q = document.createElement('canvas'); q.width = q.height = S; const x = q.getContext('2d'); x.drawImage(A.img, 0, 0, S, S);
@@ -990,7 +990,7 @@
     if (j >= 0.02) {
       j = Math.min(j, 0.9); shp = Math.max(-1, Math.min(1, shp || 0)); const m = MOUTH[sl] || [54, 50]; const my = m[0] / 100 * S; const cx = m[1] / 100 * S;
       // Measured on real talking faces: the lips part by a modest amount (teeth show on loud syllables), the mouth narrows on rounded sounds and stretches on open ones.
-      const shift = j * 0.040 * S; const hw = S * 0.052 * (1 + 0.28 * shp) * (1 - 0.12 * j);
+      const shift = j * 0.034 * S; const hw = S * 0.052 * (1 + 0.28 * shp) * (1 - 0.12 * j);
       c.save(); c.translate(cx, my + shift * 0.5); c.scale(hw / (S * 0.062), Math.max(0.18, (shift * 0.62 + 1.0) / (S * 0.062)));
       const g = c.createRadialGradient(0, 0, 0, 0, 0, S * 0.062); g.addColorStop(0, '#5a1d20'); g.addColorStop(0.7, '#2a0b0e'); g.addColorStop(1, 'rgba(42,11,14,0)');
       c.fillStyle = g; c.beginPath(); c.arc(0, 0, S * 0.062, 0, 6.2832); c.fill(); c.restore();

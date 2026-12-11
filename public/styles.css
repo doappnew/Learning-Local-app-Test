@@ -793,9 +793,9 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 .ac-teacher .av-eyes circle:first-child, .ac-teacher .av-eyes circle:nth-child(2) { filter: drop-shadow(0 0 2px currentColor); }
 
 /* v44: photo teachers - gentle breathing, brighter and slightly zoomed while the teacher speaks */
-.av-photo-wrap { display: block; position: relative; width: 100%; height: 100%; border-radius: 20px; overflow: hidden; animation: avphoto 5s ease-in-out infinite; }
+.av-photo-wrap { display: block; position: relative; width: 100%; height: 100%; border-radius: 20px; overflow: hidden; animation: none; }
 .av-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
-.av-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.av-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 @keyframes avphoto { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
 @keyframes avphotoTalk { 0%, 100% { transform: scale(1.015) rotate(0); } 30% { transform: scale(1.03) rotate(.6deg); } 65% { transform: scale(1.02) rotate(-.6deg); } }
 .ac-teacher { overflow: hidden; } .ac-teacher .ac-badge { overflow: visible; }
