@@ -845,13 +845,70 @@
   }
   function stopAudioKeep() { const keep = L; stopAudio(); L = keep; }
   function cycleRate() { if (!L) { return; } const n = RATES[(RATES.indexOf(L.rate) + 1) % RATES.length]; L.rate = n; if (L.audio) L.audio.playbackRate = n; const b = document.getElementById('ac-lec-rate'); if (b) b.textContent = `⏱ ×${n}`; }
-  // Small avatars (own artwork, plain SVG: no download, instant). Chosen from the teacher's gender, shown before the name.
-  const AV_HEAD = '<defs><radialGradient id="avbg" cx=".5" cy=".28" r=".95"><stop offset="0" stop-color="#2f7be0"/><stop offset="1" stop-color="#06245f"/></radialGradient></defs><circle cx="32" cy="32" r="32" fill="url(#avbg)"/>';
-  const AVATARS = {
-    m: `<svg viewBox="0 0 64 64" aria-hidden="true">${AV_HEAD}<path d="M7 64c1-14 11-20 25-20s24 6 25 20z" fill="#0b2f77"/><path d="M32 44l-7.5 8L32 64l7.5-12z" fill="#fff"/><path d="M32 50l-2.4 3L32 63l2.4-10z" fill="#f6be43"/><rect x="28" y="36" width="8" height="9" rx="3" fill="#8f5c3a"/><ellipse cx="32" cy="26" rx="10" ry="12" fill="#a06a45"/><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-4-7-6-11-6s-8 2-11 6z" fill="#17171c"/><circle cx="28" cy="27" r="1.3" fill="#17171c"/><circle cx="36" cy="27" r="1.3" fill="#17171c"/><path d="M28.5 33c2 1.6 5 1.6 7 0" stroke="#5b341f" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`,
-    f: `<svg viewBox="0 0 64 64" aria-hidden="true">${AV_HEAD}<ellipse cx="32" cy="29" rx="15" ry="19" fill="#17171c"/><path d="M7 64c1-14 11-19 25-19s24 5 25 19z" fill="#f6be43"/><path d="M24 46c3 4 13 4 16 0" stroke="#fff" stroke-width="2" fill="none"/><rect x="28" y="37" width="8" height="9" rx="3" fill="#8f5c3a"/><ellipse cx="32" cy="27" rx="10" ry="12" fill="#a06a45"/><path d="M20 26c0-10 5-15 12-15s12 5 12 15c-4-4-8-6-12-6s-8 2-12 6z" fill="#17171c"/><circle cx="28" cy="28" r="1.3" fill="#17171c"/><circle cx="36" cy="28" r="1.3" fill="#17171c"/><path d="M28.5 34c2 1.6 5 1.6 7 0" stroke="#5b341f" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="21.5" cy="33" r="2" fill="#f6be43"/><circle cx="42.5" cy="33" r="2" fill="#f6be43"/></svg>`,
+  // Teacher portraits (own artwork, plain SVG: no download, instant). One look per domain; the mouth moves and the eyes blink while the teacher speaks.
+  const LOOKS = {
+    'Languages': { g: 'f', skin: '#8a5a3a', hair: '#15110f', style: 'fbun', shirt: '#e8478c', outfit: 'scarf', badge: '🗣️', bg: '#29b6f6' },
+    'Math & Science': { g: 'm', skin: '#6b4429', hair: '#15110f', style: 'mshort', shirt: '#f4f7fb', outfit: 'coat', glasses: true, badge: '🧮', bg: '#1de9b6' },
+    'Technology & Coding': { g: 'm', skin: '#7a4d2e', hair: '#15110f', style: 'mfade', shirt: '#33415c', outfit: 'hoodie', glasses: true, badge: '💻', bg: '#5c7cfa' },
+    'Business & Finance': { g: 'm', skin: '#5a3a24', hair: '#0f0d0c', style: 'mshort', shirt: '#243b6b', outfit: 'tie', beard: true, badge: '📈', bg: '#ffb300' },
+    'Arts & Music': { g: 'f', skin: '#9a6a44', hair: '#1a1210', style: 'fafro', shirt: '#7a4fd6', outfit: 'scarf', badge: '🎨', bg: '#ff4081' },
+    'Trades & Skills': { g: 'm', skin: '#6e472b', hair: '#15110f', style: 'mbald', shirt: '#c96a1b', outfit: 'apron', beard: true, badge: '🛠️', bg: '#ff6d00' },
+    'Exam Prep': { g: 'm', skin: '#8a5a3a', hair: '#15110f', style: 'mshort', shirt: '#6a4bc4', outfit: 'tie', glasses: true, badge: '📝', bg: '#b388ff' },
+    'Kids & School': { g: 'f', skin: '#80522f', hair: '#15110f', style: 'flong', shirt: '#2fb36b', outfit: 'plain', badge: '🎒', bg: '#69f0ae' },
+    'Health & Wellness': { g: 'f', skin: '#6b4429', hair: '#15110f', style: 'fshort', shirt: '#f4f7fb', outfit: 'coat', badge: '🌿', bg: '#ff5a5f' },
+    'Teaching & Mentoring': { g: 'm', skin: '#7a4d2e', hair: '#1a1a1a', style: 'mfade', shirt: '#b48a12', outfit: 'tie', badge: '🎓', bg: '#ffd740' },
+    'Other': { g: 'm', skin: '#6e472b', hair: '#15110f', style: 'mshort', shirt: '#4a5a86', outfit: 'plain', glasses: true, badge: '✨', bg: '#9fb0ff' },
   };
-  const avatarFor = (course) => AVATARS[course && course.teacher_gender === 'f' ? 'f' : 'm'];
+  const LOOK_DEFAULT = { g: 'm', skin: '#7a4d2e', hair: '#15110f', style: 'mshort', shirt: '#33415c', outfit: 'plain', badge: '🎓', bg: '#5c7cfa' };
+  function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
+  const HAIR_BACK = {
+    fbun: (c) => `<circle cx="60" cy="14" r="11" fill="${c}"/>`,
+    fafro: (c) => `<circle cx="60" cy="44" r="40" fill="${c}"/>`,
+    flong: (c) => `<path d="M30 52C26 22 44 12 60 12s34 10 30 40c-1 20 4 34 8 46H22c4-12 9-26 8-46z" fill="${c}"/>`,
+    fshort: (c) => `<path d="M31 56C27 26 44 14 60 14s33 12 29 42c-1 10 2 18 4 22H27c2-4 5-12 4-22z" fill="${c}"/>`,
+  };
+  const HAIR_FRONT = {
+    mshort: (c) => `<path d="M33 52C30 26 44 17 60 17s30 9 27 35c-6-10-15-15-27-15s-21 5-27 15z" fill="${c}"/>`,
+    mfade: (c) => `<path d="M34 50C32 28 46 21 60 21s28 7 26 29c-5-8-14-12-26-12s-21 4-26 12z" fill="${c}"/>`,
+    mbald: (c) => `<path d="M33 60c-1-6 0-10 2-13 1 7 2 11 3 14z M87 60c1-6 0-10-2-13-1 7-2 11-3 14z" fill="${c}" opacity=".9"/>`,
+    fbun: (c) => `<path d="M34 54C32 28 46 20 60 20s28 8 26 34c-5-12-14-18-26-18s-21 6-26 18z" fill="${c}"/>`,
+    fafro: (c) => `<path d="M33 52C32 30 46 22 60 22s28 8 27 30c-6-10-15-14-27-14s-21 4-27 14z" fill="${c}"/>`,
+    flong: (c) => `<path d="M33 54C31 28 45 20 60 20s29 8 27 34c-3-10-9-16-14-18-9 6-23 6-30 2-5 3-8 9-10 16z" fill="${c}"/>`,
+    fshort: (c) => `<path d="M33 54C31 28 45 20 60 20s29 8 27 34c-5-12-14-17-27-17s-22 5-27 17z" fill="${c}"/>`,
+  };
+  function teacherSvg(course) {
+    const L = LOOKS[course && course.domain] || LOOK_DEFAULT;
+    const skin = L.skin; const dark = shade(skin, 0.78);
+    const body = `<path d="M8 134C10 106 32 97 60 97s50 9 52 37z" fill="${L.shirt}"/>`;
+    const outfit = {
+      tie: `<path d="M50 97l10 12 10-12z" fill="#fff"/><path d="M57 106h6l3 24h-12z" fill="#c8312b"/>`,
+      coat: `<path d="M8 134C10 106 32 97 60 97s50 9 52 37z" fill="${L.shirt}"/><path d="M60 97v37" stroke="#cfd6e2" stroke-width="2"/><path d="M48 97l12 14 12-14" fill="#e3e9f2"/><rect x="82" y="112" width="14" height="4" rx="2" fill="#1d6fe8" opacity=".85"/>`,
+      hoodie: `<path d="M44 97c4 12 28 12 32 0" fill="none" stroke="${shade(L.shirt, 0.7)}" stroke-width="5" stroke-linecap="round"/>`,
+      scarf: `<path d="M38 98c8 12 36 12 44 0l4 12c-12 12-40 12-52 0z" fill="${L.bg}"/>`,
+      apron: `<path d="M44 100h32l6 34H38z" fill="#7a4a1d"/><path d="M44 100l-4-4M76 100l4-4" stroke="#7a4a1d" stroke-width="3"/>`,
+      plain: `<path d="M48 97c4 8 20 8 24 0" fill="none" stroke="${shade(L.shirt, 0.75)}" stroke-width="3" stroke-linecap="round"/>`,
+    }[L.outfit] || '';
+    const back = (HAIR_BACK[L.style] || (() => ''))(L.hair);
+    const front = (HAIR_FRONT[L.style] || (() => ''))(L.hair);
+    const beard = L.beard ? `<path d="M36 66c2 18 12 26 24 26s22-8 24-26c-4 8-10 12-24 12S40 74 36 66z" fill="${L.hair}" opacity=".95"/>` : '';
+    const glasses = L.glasses ? `<g fill="none" stroke="#1b1b1f" stroke-width="2.2"><circle cx="48" cy="58" r="9"/><circle cx="72" cy="58" r="9"/><path d="M57 58h6M39 57l-5-2M81 57l5-2"/></g>` : '';
+    return `<svg viewBox="0 0 120 134" aria-hidden="true">
+      <g class="av-all">${back}
+      <rect x="52" y="84" width="16" height="18" rx="7" fill="${dark}"/>
+      ${body}${outfit}
+      <g class="av-head"><circle cx="34" cy="62" r="5.5" fill="${dark}"/><circle cx="86" cy="62" r="5.5" fill="${dark}"/>
+      <ellipse cx="60" cy="58" rx="26" ry="30" fill="${skin}"/>
+      ${front}
+      <path d="M41 49c4-3 9-3 13-1M66 48c4-2 9-2 13 1" stroke="${L.hair}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g class="av-eyes"><ellipse cx="48" cy="58" rx="4.4" ry="4.8" fill="#fff"/><ellipse cx="72" cy="58" rx="4.4" ry="4.8" fill="#fff"/><circle cx="48.6" cy="58.6" r="2.6" fill="#1b1210"/><circle cx="72.6" cy="58.6" r="2.6" fill="#1b1210"/><circle cx="49.4" cy="57.6" r=".9" fill="#fff"/><circle cx="73.4" cy="57.6" r=".9" fill="#fff"/></g>
+      ${glasses}
+      <path d="M58 62c-1 5-2 8 0 9 1 .6 3 .6 4 0" stroke="${dark}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      ${beard}
+      <path class="av-m-closed" d="M50 76c5 4.5 15 4.5 20 0" stroke="${L.beard ? '#f3d9c8' : '#5b2a1c'}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <g class="av-m-open"><ellipse cx="60" cy="77" rx="8" ry="6" fill="#4a1410"/><ellipse cx="60" cy="80" rx="5" ry="2.4" fill="#d9605a"/><path d="M53 73.5h14" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g>
+      </g></g></svg>`;
+  }
+  const avatarFor = (course) => teacherSvg(course);
   // Countdown while the teacher or the voice is being prepared: the estimate comes from the last times it really took.
   const prepTimes = { reply: [], voice: [] };
   const typical = (kind, dflt) => { const a = prepTimes[kind]; return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : dflt; };
@@ -897,7 +954,7 @@
     }
     ctl += `<button class="chip" data-action="ac-fs">${s.fs ? '✕ ' + esc(tr('stage_fs_close')) : '⛶ ' + esc(tr('stage_fs'))}</button>`;
     return `<section class="ac-stage${s.fs ? ' ac-fs' : ''}" aria-label="${esc(tr('stage_title'))}"><div class="ac-board">
-      <div class="ac-stage-top"><span class="ac-avatar" id="ac-avatar" aria-hidden="true">${avatarFor(s.course)}</span><div><b>${who}</b><small id="ac-stage-status"></small></div></div>
+      <div class="ac-stage-top"><span class="ac-avatar ac-teacher" id="ac-avatar" aria-hidden="true" style="--tbg:${esc((LOOKS[s.course.domain] || LOOK_DEFAULT).bg)}">${avatarFor(s.course)}<i class="ac-badge">${(LOOKS[s.course.domain] || LOOK_DEFAULT).badge}</i></span><div class="ac-who"><b>${who}</b><small id="ac-stage-status"></small><span class="ac-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div></div>
       <div class="ac-board-title">${esc(title)}</div>${face}</div>
       <div class="ac-tray"><span class="ac-chalk" aria-hidden="true"></span>${ctl}</div></section>`;
   }

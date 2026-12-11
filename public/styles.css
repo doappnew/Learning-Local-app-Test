@@ -763,3 +763,28 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 @keyframes acbin{from{opacity:0;transform:translateY(-70px) scale(.95)}to{opacity:1;transform:none}}
 @keyframes acbpulse{0%,100%{box-shadow:0 0 0 3px rgba(255,159,28,.45),0 10px 26px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 9px rgba(255,159,28,.15),0 10px 26px rgba(0,0,0,.35)}}
 @keyframes acbring{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(18deg)}20%{transform:rotate(-16deg)}30%{transform:rotate(12deg)}40%{transform:rotate(-8deg)}48%{transform:rotate(4deg)}}
+
+/* v43: teacher portrait on the board - mouth moves while speaking, eyes blink */
+.ac-avatar.ac-teacher { width: 92px; height: 100px; border-radius: 22px; border: 2px solid rgba(255,255,255,.55); background: radial-gradient(90% 80% at 50% 25%, color-mix(in srgb, var(--tbg, #5c7cfa) 85%, #fff) 0%, var(--tbg, #5c7cfa) 55%, color-mix(in srgb, var(--tbg, #5c7cfa) 55%, #001) 100%); position: relative; overflow: visible; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+.ac-teacher svg { border-radius: 20px; overflow: hidden; }
+.ac-teacher .ac-badge { position: absolute; right: -8px; bottom: -8px; width: 30px; height: 30px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-style: normal; font-size: 1.05rem; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.av-all { animation: avbreath 3.6s ease-in-out infinite; transform-origin: 60px 134px; }
+.av-eyes { animation: avblink 4.8s infinite; transform-box: fill-box; transform-origin: center; }
+.av-m-open { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.speaking .av-m-closed { opacity: 0; }
+.speaking .av-m-open { opacity: 1; animation: avtalk 1.25s infinite; }
+.speaking .av-head { animation: avnod 2.1s ease-in-out infinite; transform-origin: 60px 90px; }
+@keyframes avbreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.012) translateY(-.6px); } }
+@keyframes avblink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
+@keyframes avtalk { 0% { transform: scaleY(.25); } 9% { transform: scaleY(1); } 19% { transform: scaleY(.4); } 31% { transform: scaleY(.95); } 41% { transform: scaleY(.2); } 53% { transform: scaleY(.8); } 63% { transform: scaleY(.3); } 76% { transform: scaleY(1); } 88% { transform: scaleY(.35); } 100% { transform: scaleY(.25); } }
+@keyframes avnod { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(1.4deg); } 55% { transform: rotate(-1.2deg); } 80% { transform: rotate(.6deg); } }
+.ac-who b { display: block; }
+.ac-wave { display: inline-flex; gap: 3px; align-items: flex-end; height: 16px; margin-top: 5px; opacity: 0; transition: opacity .2s; }
+.ac-wave i { width: 4px; height: 4px; border-radius: 2px; background: #f6be43; }
+.speaking ~ .ac-who .ac-wave, .ac-avatar.speaking + .ac-who .ac-wave { opacity: 1; }
+.ac-avatar.speaking + .ac-who .ac-wave i { animation: avwave .9s ease-in-out infinite; }
+.ac-wave i:nth-child(2) { animation-delay: .12s !important; } .ac-wave i:nth-child(3) { animation-delay: .27s !important; } .ac-wave i:nth-child(4) { animation-delay: .4s !important; } .ac-wave i:nth-child(5) { animation-delay: .55s !important; }
+@keyframes avwave { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+.ac-stage.ac-fs .ac-avatar.ac-teacher { width: 128px; height: 140px; }
+.ac-avatar.ac-teacher.speaking { animation: none; box-shadow: 0 0 0 3px rgba(246,190,67,.85), 0 6px 18px rgba(0,0,0,.4); }
+@media (prefers-reduced-motion: reduce) { .av-all, .av-eyes, .speaking .av-head, .speaking .av-m-open, .ac-avatar.speaking + .ac-who .ac-wave i { animation: none; } .speaking .av-m-open { opacity: 1; transform: scaleY(.6); } }
