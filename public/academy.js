@@ -745,6 +745,7 @@
     try { if (L && L.audio) { L.audio.pause(); L.audio = null; } } catch { /* ignore */ }
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch { /* ignore */ }
     if (L && L.timer) { clearInterval(L.timer); L.timer = null; }
+    if (L && L.wd) { clearInterval(L.wd); L.wd = null; }
   }
   function stopLecture() { stopAudio(); L = null; }
   function lastTeacherMsg(s) { for (let k = s.messages.length - 1; k >= 0; k -= 1) if (s.messages[k].role === 'assistant' && s.messages[k].id !== 'tmp') return s.messages[k]; return null; }
@@ -759,27 +760,44 @@
     if (m === 'device') runDevice(s, msg, 0); else runServer(s, msg, 0);
     s.tab = 'teacher'; updateStage();
   }
+  // Phone voice: ONE sentence at a time (a long queue makes Chrome/Android go silent after ~15 s), each sentence retried once,
+  // and a watchdog moves on if the voice goes quiet. "Finished" is only shown after the last sentence really ended.
   function runDevice(s, msg, from) {
     const lec = L; const token = lec.token; lec.mode = 'device'; lec.status = 'loading';
-    let started = false; let failed = false;
-    const fail = () => { if (failed || started || !L || L.token !== token) return; failed = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } L.units = lectureUnits(msg, s.course, 'server'); L.i = 0; runServer(s, msg, 0); };
-    lec.units.slice(from).forEach((x, k) => {
-      const idx = from + k; const u = new SpeechSynthesisUtterance(x.text);
+    const alive = () => L && L.token === token;
+    const total = lec.units.length; let started = false; let switched = false; let cur = -1; let curStart = 0; let tries = 0;
+    const toServer = (idx) => { if (switched || !alive()) return; switched = true; try { speechSynthesis.cancel(); } catch { /* ignore */ } if (lec.timer) { clearInterval(lec.timer); lec.timer = null; } lec.units = lectureUnits(msg, s.course, 'server'); lec.i = 0; runServer(s, msg, Math.min(lec.units.length - 1, Math.round(idx / Math.max(1, total) * lec.units.length))); };
+    const finish = () => { if (!alive()) return; if (lec.timer) { clearInterval(lec.timer); lec.timer = null; } if (lec.wd) { clearInterval(lec.wd); lec.wd = null; } lec.status = 'done'; lec.i = total - 1; lec.frac = 1; updateStage(); };
+    const speak = (idx) => {
+      if (!alive() || switched) return; if (idx >= total) { finish(); return; }
+      const x = lec.units[idx]; cur = idx; curStart = Date.now(); lec.frac = 0;
+      const u = new SpeechSynthesisUtterance(x.text); lec.utt = u; // keep a reference: an unreferenced utterance can be collected and never end
       u.lang = x.lang; u.rate = (s.course.speech ? 0.85 : 0.92) * lec.rate;
       const v = pickVoice(x.lang); if (v) u.voice = v;
       u.onstart = () => {
-        if (!L || L.token !== token) return;
-        started = true; lec.i = idx; lec.frac = 0; lec.status = 'playing'; const t0 = Date.now(); const est = Math.max(1200, x.text.length * 70 / lec.rate);
+        if (!alive()) return; started = true; tries = 0; lec.i = idx; lec.frac = 0; lec.status = 'playing'; const t0 = Date.now(); const est = Math.max(1200, x.text.length * 70 / lec.rate);
         if (lec.timer) clearInterval(lec.timer);
-        lec.timer = setInterval(() => { if (!L || L.token !== token) { clearInterval(lec.timer); return; } lec.frac = Math.min(0.98, (Date.now() - t0) / est); updateStage(); }, 200);
+        lec.timer = setInterval(() => { if (!alive()) { clearInterval(lec.timer); return; } lec.frac = Math.min(0.98, (Date.now() - t0) / est); updateStage(); }, 200);
         updateStage();
       };
-      u.onboundary = (ev) => { if (L && L.token === token) lec.wordAt = performance.now(); if (L && L.token === token && lec.i === idx && ev && ev.charIndex > 0) { lec.frac = Math.min(1, ev.charIndex / x.text.length); } };
-      u.onend = () => { if (!L || L.token !== token) return; if (idx === lec.units.length - 1) { if (lec.timer) { clearInterval(lec.timer); lec.timer = null; } lec.status = 'done'; lec.frac = 1; updateStage(); } };
-      u.onerror = (ev) => { if (ev && ev.error !== 'canceled' && ev.error !== 'interrupted') fail(); };
-      speechSynthesis.speak(u);
-    });
-    setTimeout(fail, 3500);
+      u.onboundary = (ev) => { if (alive()) lec.wordAt = performance.now(); if (alive() && lec.i === idx && ev && ev.charIndex > 0) lec.frac = Math.min(1, ev.charIndex / x.text.length); };
+      u.onend = () => { if (!alive() || cur !== idx) return; lec.frac = 1; cur = -1; speak(idx + 1); };
+      u.onerror = (ev) => {
+        if (!alive() || cur !== idx || (ev && (ev.error === 'canceled' || ev.error === 'interrupted'))) return;
+        tries += 1; cur = -1;
+        if (tries <= 1) { try { speechSynthesis.cancel(); } catch { /* ignore */ } setTimeout(() => speak(idx), 350); } else if (!started) toServer(idx); else { tries = 0; speak(idx + 1); }
+      };
+      try { speechSynthesis.speak(u); } catch { toServer(idx); }
+    };
+    // Watchdog: the voice went silent without telling us (known browser bug): try again, then skip the sentence.
+    lec.wd = setInterval(() => {
+      if (!alive()) { clearInterval(lec.wd); return; }
+      if (switched || cur < 0 || lec.status === 'paused') return;
+      const limit = Math.max(9000, lec.units[cur].text.length * 160 / lec.rate);
+      if (!started && Date.now() - curStart > 3500) { toServer(cur); return; }
+      if (started && Date.now() - curStart > limit && !(speechSynthesis.speaking && Date.now() - curStart < limit * 2)) { const i = cur; cur = -1; try { speechSynthesis.cancel(); } catch { /* ignore */ } tries = 0; speak(i + 1); }
+    }, 1000);
+    speak(from);
   }
   async function fetchChunk(s, msg, g, k, onWait) {
     s.audioCache = s.audioCache || {};
@@ -828,6 +846,7 @@
     } catch (e) {
       if (!alive()) return;
       console.error('Server audio failed:', e && e.message ? e.message : 'unknown');
+      if (e && e.message === 'audio_error' && (lec.retry = (lec.retry || 0) + 1) <= 2) { const at = Math.max(0, lec.i || 0); L.token += 1; lec.status = 'loading'; updateStage(); setTimeout(() => runServer(s, msg, at), 800); return; }
       lec.status = 'paused'; lec.showAll = true; updateStage(); C.toast(tr('no_audio'), true);
     }
   }
