@@ -941,10 +941,12 @@
   const MOUTH = { afi: [52, 50], joseph: [51, 50], jean: [56.5, 53], koffi: [48.5, 55], senami: [51.5, 51], donatien: [50, 52], gildas: [55, 56], rosine: [54, 55], nadege: [57, 50], armand: [54, 53], florent: [60, 50] };
   const teacherPhoto = (course) => { const sl = teacherSlug(course && course.teacher); const src = `/teachers/${esc(sl)}.webp`;
     return `<span class="av-photo-wrap"><img class="av-photo" src="${src}" alt="" decoding="async" onerror="this.style.display='none'"><canvas class="av-cv" width="256" height="256" data-face="${esc(sl)}"></canvas></span>`; };
+  // Eyes: left x, right x, y (share of the portrait): used to blink.
+  const EYES = { afi: [40.6, 59.4, 35.8], joseph: [41.7, 60, 33], jean: [43.7, 63, 36.5], koffi: [44.8, 62.5, 31.7], senami: [42.7, 60.4, 35.4], donatien: [43.7, 63.5, 32.3], gildas: [45.8, 64.6, 37.5], rosine: [46.9, 65.6, 36.5], nadege: [41.7, 60.4, 37.5], armand: [39.6, 61.5, 34.4], florent: [40.6, 60.4, 37.5] };
   const faceAssets = {};
   function faceAsset(sl) {
     if (faceAssets[sl]) return faceAssets[sl];
-    const A = faceAssets[sl] = { img: new Image(), ready: false, patch: null }; const m = MOUTH[sl] || [54, 50];
+    const A = faceAssets[sl] = { img: new Image(), ready: false, patch: null, skin: null }; const m = MOUTH[sl] || [54, 50];
     A.img.onload = () => {
       const S = 256; const P = document.createElement('canvas'); P.width = P.height = S; const c = P.getContext('2d'); c.drawImage(A.img, 0, 0, S, S);
       const my = m[0] / 100; const cx = m[1] / 100; c.globalCompositeOperation = 'destination-in';
@@ -955,20 +957,34 @@
       g.addColorStop(Math.max(0, my - 0.002), 'rgba(0,0,0,0)'); g.addColorStop(my, 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, my + 0.07), 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, my + 0.2), 'rgba(0,0,0,0)');
       c.fillStyle = g; c.fillRect(0, 0, S, S);
       A.patch = P; A.ready = true;
+      try { const e = EYES[sl] || [42, 60, 35]; const q = document.createElement('canvas'); q.width = q.height = S; const x = q.getContext('2d'); x.drawImage(A.img, 0, 0, S, S);
+        A.skin = [e[0], e[1]].map((ex) => { const d = x.getImageData(Math.round(ex / 100 * S) - 3, Math.round((e[2] + 7.5) / 100 * S) - 3, 6, 6).data; let r = 0; let g2 = 0; let b2 = 0; for (let k = 0; k < d.length; k += 4) { r += d[k]; g2 += d[k + 1]; b2 += d[k + 2]; } const n = d.length / 4; return `rgb(${Math.round(r / n * 0.93)},${Math.round(g2 / n * 0.93)},${Math.round(b2 / n * 0.93)})`; });
+      } catch { A.skin = null; }
     };
     A.img.src = `/teachers/${sl}.webp`; return A;
   }
-  function drawFace(cv, j) {
+  function drawFace(cv, j, bl) {
     const sl = cv.dataset.face; const A = faceAsset(sl); const c = cv.getContext('2d'); const S = cv.width;
     if (!A.ready) return;
-    if (j < 0.02) { if (cv._drawn) { c.clearRect(0, 0, S, S); cv._drawn = false; } return; }
-    j = Math.min(j, 0.85); const m = MOUTH[sl] || [54, 50]; const my = m[0] / 100 * S; const cx = m[1] / 100 * S; const shift = j * 0.048 * S;
+    if (j < 0.02 && bl < 0.03) { if (cv._drawn) { c.clearRect(0, 0, S, S); cv._drawn = false; } return; }
     c.clearRect(0, 0, S, S); c.drawImage(A.img, 0, 0, S, S);
-    // inside of the mouth, between the upper lip and the lowered lower lip
-    c.save(); c.translate(cx, my + shift * 0.5); c.scale(1, Math.max(0.2, (shift * 0.7 + 1.0) / (S * 0.062)));
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, S * 0.062); g.addColorStop(0, '#5a1d20'); g.addColorStop(0.75, '#2a0b0e'); g.addColorStop(1, 'rgba(42,11,14,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, S * 0.062, 0, 6.2832); c.fill(); c.restore();
-    c.drawImage(A.patch, 0, shift); cv._drawn = true;
+    if (j >= 0.02) {
+      j = Math.min(j, 0.85); const m = MOUTH[sl] || [54, 50]; const my = m[0] / 100 * S; const cx = m[1] / 100 * S; const shift = j * 0.048 * S;
+      // inside of the mouth, between the upper lip and the lowered lower lip
+      c.save(); c.translate(cx, my + shift * 0.5); c.scale(1, Math.max(0.2, (shift * 0.7 + 1.0) / (S * 0.062)));
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, S * 0.062); g.addColorStop(0, '#5a1d20'); g.addColorStop(0.75, '#2a0b0e'); g.addColorStop(1, 'rgba(42,11,14,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, S * 0.062, 0, 6.2832); c.fill(); c.restore();
+      c.drawImage(A.patch, 0, shift);
+    }
+    if (bl >= 0.03 && A.skin) {
+      const e = EYES[sl] || [42, 60, 35]; const ey = e[2] / 100 * S; const rx = S * 0.062; const ry = S * 0.036;
+      [e[0], e[1]].forEach((px, k) => {
+        const ex = px / 100 * S; c.save(); c.beginPath(); c.ellipse(ex, ey, rx, ry, 0, 0, 6.2832); c.clip();
+        c.fillStyle = A.skin[k]; c.fillRect(ex - rx, ey - ry, rx * 2, ry * 2 * bl);
+        c.strokeStyle = 'rgba(20,10,8,.75)'; c.lineWidth = Math.max(1, S * 0.006); c.beginPath(); c.moveTo(ex - rx * 0.9, ey - ry + ry * 2 * bl); c.quadraticCurveTo(ex, ey - ry + ry * 2 * bl + ry * 0.35 * bl, ex + rx * 0.9, ey - ry + ry * 2 * bl); c.stroke(); c.restore();
+      });
+    }
+    cv._drawn = true;
   }
   // The portrait talks: the jaw follows the real voice level (server audio, decoded to a level curve) or the rhythm of the words (device voice).
   let jaw = 0; let mouthRaf = 0; const envCache = {};
@@ -996,9 +1012,18 @@
     const word = lec.wordAt && performance.now() - lec.wordAt < 140 ? 1 : 0;
     return Math.min(1, Math.max(word * 0.9, syll * gate * 0.95));
   }
+  let nextBlink = 0; let blinkStart = 0; let blinkAgain = false;
+  function blinkLevel(now) {
+    if (!nextBlink) nextBlink = now + 1200 + Math.random() * 1800;
+    if (!blinkStart && now >= nextBlink) { blinkStart = now; }
+    if (!blinkStart) return 0;
+    const u = (now - blinkStart) / 180;
+    if (u >= 1) { blinkStart = 0; blinkAgain = !blinkAgain && Math.random() < 0.2; nextBlink = now + (blinkAgain ? 120 : 2200 + Math.random() * 3200); return 0; }
+    return Math.sin(Math.PI * u);
+  }
   function mouthTick() {
     const target = voiceLevel(); jaw += (target - jaw) * (target > jaw ? 0.65 : 0.4);
-    const cv = document.querySelector('#ac-avatar canvas.av-cv'); if (cv) drawFace(cv, jaw);
+    const cv = document.querySelector('#ac-avatar canvas.av-cv'); if (cv) drawFace(cv, jaw, blinkLevel(performance.now()));
     mouthRaf = requestAnimationFrame(mouthTick);
   }
   function ensureMouth() { if (!mouthRaf) mouthRaf = requestAnimationFrame(mouthTick); }
