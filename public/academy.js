@@ -939,11 +939,10 @@
   // MOUTH-BEGIN
   // Where the lips meet and the middle of the mouth, as a share of the portrait (the lower face is lowered from this line while the teacher speaks).
   const MOUTH = { afi: [52, 50], joseph: [51, 50], jean: [56.5, 53], koffi: [48.5, 55], senami: [51.5, 51], donatien: [50, 52], gildas: [55, 56], rosine: [54, 55], nadege: [57, 50], armand: [54, 53], florent: [60, 50] };
-  // Teachers that have a real talking video (muted loop, played while the voice speaks); the others use the canvas mouth below.
-  const TALKING = new Set(['jean', 'gildas', 'nadege', 'senami', 'armand', 'rosine']);
   const teacherPhoto = (course) => { const sl = teacherSlug(course && course.teacher); const src = `/teachers/${esc(sl)}.webp`;
-    if (TALKING.has(sl)) return `<span class="av-photo-wrap"><img class="av-photo" src="${src}" alt="" decoding="async"><video class="av-vid" src="/teachers/${esc(sl)}.mp4" poster="${src}" muted loop playsinline preload="auto" disablepictureinpicture onerror="this.style.display='none'"></video></span>`;
     return `<span class="av-photo-wrap"><img class="av-photo" src="${src}" alt="" decoding="async" onerror="this.style.display='none'"><canvas class="av-cv" width="256" height="256" data-face="${esc(sl)}"></canvas></span>`; };
+  // Eyes: left x, right x, y (share of the portrait): used to blink.
+  const EYES = { afi: [40.6, 59.4, 35.8], joseph: [41.7, 60, 33], jean: [43.7, 63, 36.5], koffi: [44.8, 62.5, 31.7], senami: [42.7, 60.4, 35.4], donatien: [43.7, 63.5, 32.3], gildas: [45.8, 64.6, 37.5], rosine: [46.9, 65.6, 36.5], nadege: [41.7, 60.4, 37.5], armand: [39.6, 61.5, 34.4], florent: [40.6, 60.4, 37.5] };
   const faceAssets = {};
   function faceAsset(sl) {
     if (faceAssets[sl]) return faceAssets[sl];
@@ -1025,8 +1024,6 @@
   function mouthTick() {
     const target = voiceLevel(); jaw += (target - jaw) * (target > jaw ? 0.65 : 0.4);
     const cv = document.querySelector('#ac-avatar canvas.av-cv'); if (cv) drawFace(cv, jaw, blinkLevel(performance.now()));
-    const vd = document.querySelector('#ac-avatar video.av-vid');
-    if (vd) { const talking = !!(L && L.status === 'playing'); if (talking && vd.paused) { const pr = vd.play(); if (pr && pr.catch) pr.catch(() => {}); } else if (!talking && !vd.paused) { vd.pause(); try { vd.currentTime = 0; } catch { /* ignore */ } } }
     mouthRaf = requestAnimationFrame(mouthTick);
   }
   function ensureMouth() { if (!mouthRaf) mouthRaf = requestAnimationFrame(mouthTick); }
