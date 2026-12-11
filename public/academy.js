@@ -809,7 +809,7 @@
         if (k + 1 < groups.length) pre[k + 1] = pre[k + 1] || fetchChunk(s, msg, groups[k + 1], k + 1, null).catch(() => null);
         const url = await pre[k]; if (!url) throw new Error('tts_missing');
         if (!alive()) return;
-        const el = new Audio(url); el.playbackRate = lec.rate; lec.audio = el;
+        const el = new Audio(url); el.playbackRate = lec.rate; lec.audio = el; envFor(url).then((e) => { if (e) el._env = e; });
         const lens = lec.units.slice(g.from, g.to + 1).map((x) => x.text.length + 1); const total = lens.reduce((a, b) => a + b, 0);
         el.ontimeupdate = () => {
           if (!alive() || !el.duration || !isFinite(el.duration)) return;
@@ -936,37 +936,73 @@
   }
   const TEACHER_STYLE = 'photo'; // 'photo' (AI-generated android portraits in /teachers), 'robot' (drawn android) or 'human' (illustrated portrait)
   const teacherSlug = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-  // Where the lips meet, as a share of the portrait height (the lower face is lowered from this line while the teacher speaks).
-  const MOUTH_Y = { afi: 52, joseph: 51, jean: 56.5, koffi: 48.5, senami: 51.5, donatien: 50, gildas: 55, rosine: 54, nadege: 57, armand: 54, florent: 60 };
-  const teacherPhoto = (course) => { const sl = teacherSlug(course && course.teacher); const m = MOUTH_Y[sl] || 54; const src = `/teachers/${esc(sl)}.webp`;
-    return `<span class="av-photo-wrap" style="--m:${m}%"><img class="av-photo" src="${src}" alt="" decoding="async" onerror="this.style.display='none'"><img class="av-photo av-jaw" src="${src}" alt="" aria-hidden="true" decoding="async"></span>`; };
-  // Talking mouth: the jaw follows the real voice level when we play the server audio, and the rhythm of the words with the device voice.
-  let jaw = 0; let mouthRaf = 0;
+  // MOUTH-BEGIN
+  // Where the lips meet and the middle of the mouth, as a share of the portrait (the lower face is lowered from this line while the teacher speaks).
+  const MOUTH = { afi: [52, 50], joseph: [51, 50], jean: [56.5, 53], koffi: [48.5, 55], senami: [51.5, 51], donatien: [50, 52], gildas: [55, 56], rosine: [54, 55], nadege: [57, 50], armand: [54, 53], florent: [60, 50] };
+  const teacherPhoto = (course) => { const sl = teacherSlug(course && course.teacher); const src = `/teachers/${esc(sl)}.webp`;
+    return `<span class="av-photo-wrap"><img class="av-photo" src="${src}" alt="" decoding="async" onerror="this.style.display='none'"><canvas class="av-cv" width="256" height="256" data-face="${esc(sl)}"></canvas></span>`; };
+  const faceAssets = {};
+  function faceAsset(sl) {
+    if (faceAssets[sl]) return faceAssets[sl];
+    const A = faceAssets[sl] = { img: new Image(), ready: false, patch: null }; const m = MOUTH[sl] || [54, 50];
+    A.img.onload = () => {
+      const S = 256; const P = document.createElement('canvas'); P.width = P.height = S; const c = P.getContext('2d'); c.drawImage(A.img, 0, 0, S, S);
+      const my = m[0] / 100; const cx = m[1] / 100; c.globalCompositeOperation = 'destination-in';
+      let g = c.createLinearGradient(0, 0, S, 0);
+      g.addColorStop(Math.max(0, cx - 0.27), 'rgba(0,0,0,0)'); g.addColorStop(cx - 0.12, 'rgba(0,0,0,1)'); g.addColorStop(cx + 0.12, 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, cx + 0.27), 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, S, S);
+      g = c.createLinearGradient(0, 0, 0, S);
+      g.addColorStop(Math.max(0, my - 0.002), 'rgba(0,0,0,0)'); g.addColorStop(my, 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, my + 0.07), 'rgba(0,0,0,1)'); g.addColorStop(Math.min(1, my + 0.2), 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, S, S);
+      A.patch = P; A.ready = true;
+    };
+    A.img.src = `/teachers/${sl}.webp`; return A;
+  }
+  function drawFace(cv, j) {
+    const sl = cv.dataset.face; const A = faceAsset(sl); const c = cv.getContext('2d'); const S = cv.width;
+    if (!A.ready) return;
+    if (j < 0.02) { if (cv._drawn) { c.clearRect(0, 0, S, S); cv._drawn = false; } return; }
+    j = Math.min(j, 0.85); const m = MOUTH[sl] || [54, 50]; const my = m[0] / 100 * S; const cx = m[1] / 100 * S; const shift = j * 0.048 * S;
+    c.clearRect(0, 0, S, S); c.drawImage(A.img, 0, 0, S, S);
+    // inside of the mouth, between the upper lip and the lowered lower lip
+    c.save(); c.translate(cx, my + shift * 0.5); c.scale(1, Math.max(0.2, (shift * 0.7 + 1.0) / (S * 0.062)));
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, S * 0.062); g.addColorStop(0, '#5a1d20'); g.addColorStop(0.75, '#2a0b0e'); g.addColorStop(1, 'rgba(42,11,14,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, S * 0.062, 0, 6.2832); c.fill(); c.restore();
+    c.drawImage(A.patch, 0, shift); cv._drawn = true;
+  }
+  // The portrait talks: the jaw follows the real voice level (server audio, decoded to a level curve) or the rhythm of the words (device voice).
+  let jaw = 0; let mouthRaf = 0; const envCache = {};
+  function envFor(url) {
+    if (envCache[url]) return envCache[url];
+    envCache[url] = (async () => {
+      try {
+        const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!AC) return null;
+        const buf = await (await fetch(url)).arrayBuffer(); const ctx = new AC(1, 16000, 16000);
+        const dec = await new Promise((res, rej) => { const r = ctx.decodeAudioData(buf, res, rej); if (r && r.then) r.then(res, rej); });
+        const d = dec.getChannelData(0); const step = 0.033; const w = Math.floor(dec.sampleRate * step); const n = Math.floor(d.length / w); const env = new Float32Array(n);
+        for (let i = 0; i < n; i += 1) { let sum = 0; for (let k = 0; k < w; k += 1) { const v = d[i * w + k]; sum += v * v; } env[i] = Math.sqrt(sum / w); }
+        const sorted = Array.from(env).sort((x, y) => x - y); const ref = Math.max(0.01, sorted[Math.floor(sorted.length * 0.92)] || 0.05);
+        for (let i = 0; i < n; i += 1) env[i] = Math.min(1, Math.max(0, (env[i] / ref - 0.12) * 1.25));
+        return { env, step };
+      } catch { return null; }
+    })();
+    return envCache[url];
+  }
   function voiceLevel() {
     const lec = L; if (!lec || lec.status !== 'playing') return 0;
-    try {
-      const el = lec.audio;
-      if (lec.mode === 'server' && el) {
-        if (!el._an) {
-          const AC = window.AudioContext || window.webkitAudioContext; if (!AC) throw new Error('no_ac');
-          window._llCtx = window._llCtx || new AC(); const ctx = window._llCtx; const src = ctx.createMediaElementSource(el); const an = ctx.createAnalyser(); an.fftSize = 512;
-          src.connect(an); an.connect(ctx.destination); el._an = an; el._buf = new Uint8Array(an.fftSize);
-        }
-        if (window._llCtx && window._llCtx.state === 'suspended') window._llCtx.resume();
-        el._an.getByteTimeDomainData(el._buf); let sum = 0; for (let k = 0; k < el._buf.length; k += 1) { const v = (el._buf[k] - 128) / 128; sum += v * v; }
-        const rms = Math.sqrt(sum / el._buf.length); return Math.max(0, Math.min(1, (rms - 0.015) * 7));
-      }
-    } catch { /* fall back to the rhythm below */ }
+    const el = lec.audio;
+    if (lec.mode === 'server' && el && el._env) { const i = Math.floor(el.currentTime / el._env.step); const e = el._env.env; if (i >= 0 && i < e.length) return Math.max(e[i], i + 1 < e.length ? e[i + 1] * 0.8 : 0); }
     const t = performance.now() / 1000; const syll = 0.5 + 0.5 * Math.sin(t * 6.28 * 5.2); const gate = 0.55 + 0.45 * Math.sin(t * 6.28 * 1.3 + Math.sin(t * 0.9) * 2);
     const word = lec.wordAt && performance.now() - lec.wordAt < 140 ? 1 : 0;
-    return Math.min(1, Math.max(word * 0.9, syll * gate * 0.9));
+    return Math.min(1, Math.max(word * 0.9, syll * gate * 0.95));
   }
   function mouthTick() {
-    const target = voiceLevel(); jaw += (target - jaw) * (target > jaw ? 0.6 : 0.35);
-    const w = document.querySelector('#ac-avatar .av-photo-wrap'); if (w) w.style.setProperty('--jaw', jaw.toFixed(3));
+    const target = voiceLevel(); jaw += (target - jaw) * (target > jaw ? 0.65 : 0.4);
+    const cv = document.querySelector('#ac-avatar canvas.av-cv'); if (cv) drawFace(cv, jaw);
     mouthRaf = requestAnimationFrame(mouthTick);
   }
   function ensureMouth() { if (!mouthRaf) mouthRaf = requestAnimationFrame(mouthTick); }
+  // MOUTH-END
   const avatarFor = (course) => (TEACHER_STYLE === 'photo' ? teacherPhoto(course) : TEACHER_STYLE === 'robot' ? teacherRobot(course) : teacherSvg(course));
   // Countdown while the teacher or the voice is being prepared: the estimate comes from the last times it really took.
   const prepTimes = { reply: [], voice: [] };
