@@ -963,17 +963,24 @@
     };
     A.img.src = `/teachers/${sl}.webp`; return A;
   }
-  function drawFace(cv, j, bl) {
+  function drawFace(cv, j, bl, shp) {
     const sl = cv.dataset.face; const A = faceAsset(sl); const c = cv.getContext('2d'); const S = cv.width;
     if (!A.ready) return;
     if (j < 0.02 && bl < 0.03) { if (cv._drawn) { c.clearRect(0, 0, S, S); cv._drawn = false; } return; }
     c.clearRect(0, 0, S, S); c.drawImage(A.img, 0, 0, S, S);
     if (j >= 0.02) {
-      j = Math.min(j, 0.85); const m = MOUTH[sl] || [54, 50]; const my = m[0] / 100 * S; const cx = m[1] / 100 * S; const shift = j * 0.048 * S;
-      // inside of the mouth, between the upper lip and the lowered lower lip
-      c.save(); c.translate(cx, my + shift * 0.5); c.scale(1, Math.max(0.2, (shift * 0.7 + 1.0) / (S * 0.062)));
-      const g = c.createRadialGradient(0, 0, 0, 0, 0, S * 0.062); g.addColorStop(0, '#5a1d20'); g.addColorStop(0.75, '#2a0b0e'); g.addColorStop(1, 'rgba(42,11,14,0)');
+      j = Math.min(j, 0.9); shp = Math.max(-1, Math.min(1, shp || 0)); const m = MOUTH[sl] || [54, 50]; const my = m[0] / 100 * S; const cx = m[1] / 100 * S;
+      // Measured on real talking faces: the lips part by a modest amount (teeth show on loud syllables), the mouth narrows on rounded sounds and stretches on open ones.
+      const shift = j * 0.040 * S; const hw = S * 0.052 * (1 + 0.28 * shp) * (1 - 0.12 * j);
+      c.save(); c.translate(cx, my + shift * 0.5); c.scale(hw / (S * 0.062), Math.max(0.18, (shift * 0.62 + 1.0) / (S * 0.062)));
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, S * 0.062); g.addColorStop(0, '#5a1d20'); g.addColorStop(0.7, '#2a0b0e'); g.addColorStop(1, 'rgba(42,11,14,0)');
       c.fillStyle = g; c.beginPath(); c.arc(0, 0, S * 0.062, 0, 6.2832); c.fill(); c.restore();
+      if (j > 0.3 && shift > 1.4) { // upper teeth, just under the upper lip
+        const th = Math.min(shift * 0.5, S * 0.016) * Math.min(1, (j - 0.3) / 0.35); const tw = hw * (0.8 + 0.15 * shp);
+        c.save(); c.beginPath(); c.ellipse(cx, my + shift * 0.5, hw * 0.88, shift * 0.5 + 0.6, 0, 0, 6.2832); c.clip();
+        const tg = c.createLinearGradient(0, my, 0, my + th); tg.addColorStop(0, 'rgba(245,240,230,.95)'); tg.addColorStop(1, 'rgba(225,215,205,.75)');
+        c.fillStyle = tg; c.beginPath(); c.moveTo(cx - tw, my - 0.5); c.lineTo(cx + tw, my - 0.5); c.quadraticCurveTo(cx + tw * 0.7, my + th, cx, my + th * 1.1); c.quadraticCurveTo(cx - tw * 0.7, my + th, cx - tw, my - 0.5); c.fill(); c.restore();
+      }
       c.drawImage(A.patch, 0, shift);
     }
     if (bl >= 0.03 && A.skin) {
@@ -1008,7 +1015,7 @@
     const lec = L; if (!lec || lec.status !== 'playing') return 0;
     const el = lec.audio;
     if (lec.mode === 'server' && el && el._env) { const i = Math.floor(el.currentTime / el._env.step); const e = el._env.env; if (i >= 0 && i < e.length) return Math.max(e[i], i + 1 < e.length ? e[i + 1] * 0.8 : 0); }
-    const t = performance.now() / 1000; const syll = 0.5 + 0.5 * Math.sin(t * 6.28 * 5.2); const gate = 0.55 + 0.45 * Math.sin(t * 6.28 * 1.3 + Math.sin(t * 0.9) * 2);
+    const t = performance.now() / 1000; const syll = Math.pow(0.5 + 0.5 * Math.sin(t * 6.28 * 6.1 + Math.sin(t * 2.3) * 1.2), 0.8); const gate = 0.5 + 0.5 * Math.sin(t * 6.28 * 1.1 + Math.sin(t * 0.9) * 2);
     const word = lec.wordAt && performance.now() - lec.wordAt < 140 ? 1 : 0;
     return Math.min(1, Math.max(word * 0.9, syll * gate * 0.95));
   }
@@ -1021,9 +1028,12 @@
     if (u >= 1) { blinkStart = 0; blinkAgain = !blinkAgain && Math.random() < 0.2; nextBlink = now + (blinkAgain ? 120 : 2200 + Math.random() * 3200); return 0; }
     return Math.sin(Math.PI * u);
   }
+  // Mouth shape drifts between rounded (-1) and wide (+1) from one syllable to the next.
+  let shp = 0; let shpTarget = 0; let shpNext = 0;
+  function shapeTick(now) { if (now >= shpNext) { shpTarget = Math.random() * 2 - 1; shpNext = now + 110 + Math.random() * 120; } shp += (shpTarget - shp) * 0.3; return shp; }
   function mouthTick() {
     const target = voiceLevel(); jaw += (target - jaw) * (target > jaw ? 0.65 : 0.4);
-    const cv = document.querySelector('#ac-avatar canvas.av-cv'); if (cv) drawFace(cv, jaw, blinkLevel(performance.now()));
+    const cv = document.querySelector('#ac-avatar canvas.av-cv'); if (cv) drawFace(cv, jaw, blinkLevel(performance.now()), shapeTick(performance.now()));
     mouthRaf = requestAnimationFrame(mouthTick);
   }
   function ensureMouth() { if (!mouthRaf) mouthRaf = requestAnimationFrame(mouthTick); }
