@@ -934,8 +934,10 @@
         <g class="av-m-open"><ellipse cx="60" cy="76" rx="7.5" ry="5.5" fill="#1b2230"/><ellipse cx="60" cy="78.5" rx="4.6" ry="2" fill="${a}" opacity=".9"/><path d="M53.5 73h13" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
       </g></g></svg>`;
   }
-  const TEACHER_STYLE = 'robot'; // 'robot' (android) or 'human' (illustrated portrait)
-  const avatarFor = (course) => (TEACHER_STYLE === 'robot' ? teacherRobot(course) : teacherSvg(course));
+  const TEACHER_STYLE = 'photo'; // 'photo' (AI-generated android portraits in /teachers), 'robot' (drawn android) or 'human' (illustrated portrait)
+  const teacherSlug = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const teacherPhoto = (course) => `<img class="av-photo" src="/teachers/${esc(teacherSlug(course && course.teacher))}.webp" alt="" decoding="async" onerror="this.style.display='none'">`;
+  const avatarFor = (course) => (TEACHER_STYLE === 'photo' ? teacherPhoto(course) : TEACHER_STYLE === 'robot' ? teacherRobot(course) : teacherSvg(course));
   // Countdown while the teacher or the voice is being prepared: the estimate comes from the last times it really took.
   const prepTimes = { reply: [], voice: [] };
   const typical = (kind, dflt) => { const a = prepTimes[kind]; return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : dflt; };

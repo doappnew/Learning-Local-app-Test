@@ -791,3 +791,11 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 .speaking .av-core { animation: avcore .7s ease-in-out infinite; }
 @keyframes avcore { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 .ac-teacher .av-eyes circle:first-child, .ac-teacher .av-eyes circle:nth-child(2) { filter: drop-shadow(0 0 2px currentColor); }
+
+/* v44: photo teachers - gentle breathing, brighter and slightly zoomed while the teacher speaks */
+.av-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 20px; display: block; animation: avphoto 5s ease-in-out infinite; }
+.speaking .av-photo { animation: avphotoTalk 1.1s ease-in-out infinite; }
+@keyframes avphoto { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+@keyframes avphotoTalk { 0%, 100% { transform: scale(1.02) translateY(0); filter: brightness(1); } 25% { transform: scale(1.045) translateY(-1px); filter: brightness(1.06); } 60% { transform: scale(1.03) translateY(1px); filter: brightness(1.02); } }
+.ac-teacher { overflow: hidden; } .ac-teacher .ac-badge { overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .av-photo, .speaking .av-photo { animation: none; } }
