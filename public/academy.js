@@ -908,7 +908,34 @@
       <g class="av-m-open"><ellipse cx="60" cy="77" rx="8" ry="6" fill="#4a1410"/><ellipse cx="60" cy="80" rx="5" ry="2.4" fill="#d9605a"/><path d="M53 73.5h14" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g>
       </g></g></svg>`;
   }
-  const avatarFor = (course) => teacherSvg(course);
+  // Robot-style teachers (own artwork): a white humanoid android with a glowing, domain-coloured look. Same animated mouth and blink.
+  function teacherRobot(course) {
+    const L = LOOKS[course && course.domain] || LOOK_DEFAULT; const a = L.bg; const f = L.g === 'f';
+    return `<svg viewBox="6 4 108 118" aria-hidden="true"><defs>
+      <radialGradient id="rbh" cx=".38" cy=".28" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e3e9f1"/><stop offset="1" stop-color="#a9b5c4"/></radialGradient>
+      <linearGradient id="rbb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f9fc"/><stop offset="1" stop-color="#aab6c6"/></linearGradient></defs>
+      <g class="av-all">
+      <path d="M6 134C8 106 30 97 60 97s52 9 54 37z" fill="url(#rbb)"/><path d="M60 98v36M34 104c-5 8-8 18-9 30M86 104c5 8 8 18 9 30" stroke="#8d99aa" stroke-width="1.4" fill="none"/>
+      <rect x="51" y="82" width="18" height="19" rx="6" fill="#4d586a"/><path d="M52 88h16M52 93h16M52 98h16" stroke="#2f3846" stroke-width="1.6"/>
+      <circle cx="60" cy="118" r="6.5" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><circle class="av-core" cx="60" cy="118" r="4" fill="${a}"/>
+      <g class="av-head">
+        <path d="M33 56C33 20 87 20 87 56" stroke="#2a3140" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        ${f ? '' : `<path d="M60 22v-8" stroke="#8d99aa" stroke-width="2.2"/><circle cx="60" cy="12" r="3" fill="${a}"/>`}
+        <ellipse cx="60" cy="56" rx="25" ry="${f ? 28 : 29}" fill="url(#rbh)"/>
+        <path d="M38 40c6-8 38-8 44 0" stroke="#c4cdd9" stroke-width="1.4" fill="none"/><path d="M60 28v7" stroke="#c4cdd9" stroke-width="1.4"/>
+        <ellipse cx="33.5" cy="60" rx="7.5" ry="12" fill="#2a3140"/><ellipse cx="33.5" cy="60" rx="4" ry="8" fill="none" stroke="${a}" stroke-width="2"/>
+        <ellipse cx="86.5" cy="60" rx="7.5" ry="12" fill="#2a3140"/><ellipse cx="86.5" cy="60" rx="4" ry="8" fill="none" stroke="${a}" stroke-width="2"/>
+        <path d="M34 70c0 14 8 17 20 16" stroke="#2a3140" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="55" cy="86" r="2.4" fill="${a}"/>
+        <ellipse cx="48" cy="56" rx="7" ry="6.6" fill="#1b2230"/><ellipse cx="72" cy="56" rx="7" ry="6.6" fill="#1b2230"/>
+        <g class="av-eyes"><circle cx="48" cy="56" r="4.6" fill="${a}"/><circle cx="72" cy="56" r="4.6" fill="${a}"/><circle cx="48" cy="56" r="2.1" fill="#0b1220"/><circle cx="72" cy="56" r="2.1" fill="#0b1220"/><circle cx="49.4" cy="54.4" r="1.2" fill="#fff"/><circle cx="73.4" cy="54.4" r="1.2" fill="#fff"/></g>
+        ${f ? '<path d="M41 49c2-2 6-2 9-1M70 48c3-1 7-1 9 1" stroke="#2a3140" stroke-width="2" fill="none" stroke-linecap="round"/>' : '<path d="M40 48h12M68 48h12" stroke="#7d8999" stroke-width="2.4" stroke-linecap="round"/>'}
+        <path d="M59 62c-1 4-1 6 1 6.5" stroke="#aab6c6" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        <path class="av-m-closed" d="M51 75c5 4 13 4 18 0" stroke="${f ? '#d67a95' : '#7d8999'}" stroke-width="${f ? 3.2 : 2.6}" fill="none" stroke-linecap="round"/>
+        <g class="av-m-open"><ellipse cx="60" cy="76" rx="7.5" ry="5.5" fill="#1b2230"/><ellipse cx="60" cy="78.5" rx="4.6" ry="2" fill="${a}" opacity=".9"/><path d="M53.5 73h13" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
+      </g></g></svg>`;
+  }
+  const TEACHER_STYLE = 'robot'; // 'robot' (android) or 'human' (illustrated portrait)
+  const avatarFor = (course) => (TEACHER_STYLE === 'robot' ? teacherRobot(course) : teacherSvg(course));
   // Countdown while the teacher or the voice is being prepared: the estimate comes from the last times it really took.
   const prepTimes = { reply: [], voice: [] };
   const typical = (kind, dflt) => { const a = prepTimes[kind]; return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : dflt; };

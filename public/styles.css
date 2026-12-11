@@ -788,3 +788,6 @@ body.ac-fs-open { overflow: hidden; } body.ac-fs-open .tabs, body.ac-fs-open .to
 .ac-stage.ac-fs .ac-avatar.ac-teacher { width: 128px; height: 140px; }
 .ac-avatar.ac-teacher.speaking { animation: none; box-shadow: 0 0 0 3px rgba(246,190,67,.85), 0 6px 18px rgba(0,0,0,.4); }
 @media (prefers-reduced-motion: reduce) { .av-all, .av-eyes, .speaking .av-head, .speaking .av-m-open, .ac-avatar.speaking + .ac-who .ac-wave i { animation: none; } .speaking .av-m-open { opacity: 1; transform: scaleY(.6); } }
+.speaking .av-core { animation: avcore .7s ease-in-out infinite; }
+@keyframes avcore { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.ac-teacher .av-eyes circle:first-child, .ac-teacher .av-eyes circle:nth-child(2) { filter: drop-shadow(0 0 2px currentColor); }
